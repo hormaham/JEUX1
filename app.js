@@ -782,16 +782,18 @@ function pageBye() {
 
 /* ---------- صفحة الإدارة وبنك التمارين ---------- */
 function parseTableRows(rawText) {
-  const lines = rawText.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter(l => l.trim());
+  const cleaned = rawText.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const lines = cleaned.split("\n").filter(l => l.trim());
   if (!lines.length) return [];
-  const delim = lines[0].includes("\t") ? "\t" : ",";
+  const first = lines[0];
+  const delim = first.includes("\t") ? "\t" : ((first.match(/;/g) || []).length >= 3 ? ";" : ",");
   return lines.map(line => {
     if (delim === "\t") return line.split("\t").map(c => c.trim());
     const out = []; let cur = "", inQ = false;
     for (let i = 0; i < line.length; i++) {
       const ch = line[i];
       if (ch === '"') { if (inQ && line[i + 1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
-      else if (ch === "," && !inQ) { out.push(cur.trim()); cur = ""; }
+      else if (ch === delim && !inQ) { out.push(cur.trim()); cur = ""; }
       else cur += ch;
     }
     out.push(cur.trim());
