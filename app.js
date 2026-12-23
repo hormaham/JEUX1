@@ -197,7 +197,18 @@ function board(key) {
   function paint() {
     ths.forEach(([th, x]) => { th.classList.toggle("on", x === read); th.firstChild.setAttribute("aria-pressed", String(x === read)); });
     cells.forEach(e => inputs[e].parentNode.classList.toggle("cm", e === read.e));
-    if (!cells.some(e => digits[e])) { out.replaceChildren("اكتب عدداً في الجدول، ثم اضغط على اسم الوحدة التي تريد أن تقرأه بها."); return; }
+    const filled = cells.filter(e => digits[e]);
+    if (!filled.length) {
+      cells.forEach(e => { inputs[e].value = ""; inputs[e].style.color = ""; });
+      out.replaceChildren("اكتب عدداً في الجدول، ثم اضغط على اسم الوحدة التي تريد أن تقرأه بها.");
+      return;
+    }
+    const spanHi = Math.max(...filled, read.e), spanLo = Math.min(...filled, read.e);
+    cells.forEach(e => {
+      if (digits[e]) { inputs[e].value = tr(digits[e]); inputs[e].style.color = ""; }
+      else if (e <= spanHi && e >= spanLo) { inputs[e].value = tr("0"); inputs[e].style.color = "var(--accent)"; }
+      else { inputs[e].value = ""; inputs[e].style.color = ""; }
+    });
     let ip = "", fp = "";
     for (let e = maxE; e >= read.e; e--) ip += digits[e] || "0";
     for (let e = read.e - 1; e >= minE; e--) fp += digits[e] || "0";
