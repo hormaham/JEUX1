@@ -2,6 +2,107 @@
 (() => {
 "use strict";
 const KEY = "hisab-app-v2";
+
+/* ---------- محرك بنك التمارين ووضع الإدارة ---------- */
+const BANK_KEY = "hisab-bank-v1";
+const PIN_KEY = "hisab-admin-pin";
+const DEFAULT_PIN = "1408";
+let adminUnlocked = false;
+
+function getPin() { try { return localStorage.getItem(PIN_KEY) || DEFAULT_PIN; } catch (e) { return DEFAULT_PIN; } }
+function setPin(v) { try { localStorage.setItem(PIN_KEY, v); } catch (e) {} }
+
+function loadBank() {
+  const off = (typeof window !== "undefined" && window.OFFICIAL_BANK) ? window.OFFICIAL_BANK : { version: 1, topics: [], items: [] };
+  try {
+    const raw = localStorage.getItem(BANK_KEY);
+    if (raw) {
+      const local = JSON.parse(raw);
+      if (local && Array.isArray(local.items)) return local;
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(off));
+}
+let bank = loadBank();
+function saveBank() {
+  try { localStorage.setItem(BANK_KEY, JSON.stringify(bank)); } catch (e) {}
+  syncCustomTopics();
+}
+
+function evalMathExpr(expr) {
+  if (!expr || !String(expr).trim()) return null;
+  let clean = String(expr).trim().replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/،|,/g, ".").replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-");
+  if (!/^[\d+\-*/().\s]+$/.test(clean)) return NaN;
+  try {
+    const v = Function('"use strict";return (' + clean + ')')();
+    return typeof v === "number" && isFinite(v) ? v : NaN;
+  } catch (e) { return NaN; }
+}
+
+function parseAnswerNum(ans) {
+  const s = String(ans).trim().replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/،|,/g, ".");
+  if (/^-?\d+\s*\/\s*-?\d+$/.test(s)) {
+    const [n, d] = s.split("/").map(Number);
+    return d === 0 ? NaN : n / d;
+  }
+  const v = Number(s);
+  return isNaN(v) ? NaN : v;
+}
+
+function bankToQuestion(item) {
+  const steps = (item.steps || []).map(t => typeof t === "string" ? { t, m: null } : t);
+  const isFrac = item.type === "كسر";
+  const isChoice = item.type === "اختيار" && item.choices && item.choices.length >= 2;
+  const isText = item.type === "نص";
+  const a = item.type === "عدد" ? Number(String(item.a).replace(",", ".")) : String(item.a).trim();
+  return {
+    q: [],
+    ask: item.ask,
+    a,
+    steps,
+    hint: item.hint || "",
+    unit: item.unit || "",
+    frac: isFrac,
+    textMode: isText,
+    choices: isChoice ? item.choices : undefined,
+    shape: item.shape || "",
+    fr: item.fr || ""
+  };
+}
+
+const bankCursor = {};
+window.__pickBankItem = function(topic, level) {
+  let pool = bank.items.filter(it => it.topic === topic && Number(it.level) === Number(level));
+  if (!pool.length) pool = bank.items.filter(it => it.topic === topic);
+  if (!pool.length) return null;
+  const key = topic + ":" + level;
+  const idx = (bankCursor[key] || 0) % pool.length;
+  bankCursor[key] = idx + 1;
+  return bankToQuestion(pool[idx]);
+};
+
+function syncCustomTopics() {
+  const builtInNames = new Set(["الكسور"]);
+  const names = new Set((bank.topics || []).map(t => t.title));
+  bank.items.forEach(it => { if (it.topic && !builtInNames.has(it.topic)) names.add(it.topic); });
+  names.forEach(title => {
+    const cid = "custom-" + encodeURIComponent(title).replace(/%/g, "").slice(0, 24);
+    const meta = (bank.topics || []).find(t => t.title === title) || { title, desc: "تمارين مضافة من صفحة الإدارة", mark: "★" };
+    if (!CATS.some(c => c.id === cid)) {
+      CATS.push({ id: cid, title: meta.title, desc: meta.desc || "تمارين مضافة من الإدارة", mark: meta.mark || "★", custom: true });
+    }
+    const sid = "bank-" + cid;
+    if (!SKILLS.some(s => s.id === sid)) {
+      SKILLS.push({
+        id: sid, cat: cid, title: meta.title + " (بنك التمارين)", level: 1, target: 20,
+        rule: "تمارين مستوردة ومراجعة من طرف المشرف.",
+        gen: L => window.__pickBankItem(title, L) || { q: [], ask: "لا توجد تمارين بعد في هذا المحور.", a: 0, steps: [] }
+      });
+    }
+  });
+}
+syncCustomTopics();
+
 const ROUND = 10;
 const LENGTHS = [["q10", "10 أسئلة"], ["q20", "20 سؤالاً"], ["t60", "دقيقة"], ["t120", "دقيقتان"], ["t300", "5 دقائق"], ["free", "بلا وقت"]];
 // عبارات التشجيع: [للولد، للبنت]
@@ -77,15 +178,73 @@ function questionView(q, small) {
   if (q.column && !small) return h("div", { class: "column" }, q.column.map(x => h("bdi", {}, num(x))));
   return math(questionTokens(q), (small ? "" : "big") + (q.q.length > 5 || q.q.join("").length > 11 ? " long" : ""));
 }
-// جدول التحويلات: يُعرض في صفحة الفنية وفي نافذة أثناء التمرين
+// جدول التحويلات التفاعلي: يكتب التلميذ العدد في الخانات ويقرؤه بالوحدة التي يختارها
+const HD = (s, e, w, sub, blank) => ({ s, e, w: w || 1, sub, blank });
+const BOARDS = {
+  length: [HD("كلم", 3), HD("هكتم", 2), HD("ديكام", 1), HD("م", 0), HD("دسم", -1), HD("سم", -2), HD("ملم", -3)],
+  mass: [HD("طن", 6), HD("قنطار", 5), HD("", 4, 1, "10 كلغ", true), HD("كلغ", 3), HD("هكتوغ", 2), HD("ديكاغ", 1), HD("غ", 0), HD("دسغ", -1), HD("سغ", -2), HD("ملغ", -3)],
+  cap: [HD("كل", 3, 1, "م³"), HD("هل", 2), HD("ديكال", 1), HD("ل", 0, 1, "دسم³"), HD("دل", -1), HD("سل", -2), HD("مل", -3, 1, "سم³")],
+  area: [HD("كلم²", 6, 2), HD("هكتم²", 4, 2, "هكتار"), HD("ديكام²", 2, 2, "آر"), HD("م²", 0, 2, "سنتيار"), HD("دسم²", -2, 2), HD("سم²", -4, 2), HD("ملم²", -6, 2)]
+};
+const BOARD_OF = { length: "length", mass: "mass", cap: "cap", area: "area", agr: "area" };
+const westDigits = t => t.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+function board(key) {
+  const heads = BOARDS[key], cells = heads.flatMap(x => Array.from({ length: x.w }, (_, i) => x.e + x.w - 1 - i));
+  const maxE = cells[0], minE = cells[cells.length - 1], digits = {}, inputs = {}, ths = [];
+  let read = heads.find(x => x.e === 0 && !x.blank);
+  const label = x => x.s + (x.sub ? " (" + x.sub + ")" : "");
+  const out = h("p", { class: "board-out", "aria-live": "polite" }), msg = h("p", { class: "error", role: "alert" });
+  function paint() {
+    ths.forEach(([th, x]) => { th.classList.toggle("on", x === read); th.firstChild.setAttribute("aria-pressed", String(x === read)); });
+    cells.forEach(e => inputs[e].parentNode.classList.toggle("cm", e === read.e));
+    if (!cells.some(e => digits[e])) { out.replaceChildren("اكتب عدداً في الجدول، ثم اضغط على اسم الوحدة التي تريد أن تقرأه بها."); return; }
+    let ip = "", fp = "";
+    for (let e = maxE; e >= read.e; e--) ip += digits[e] || "0";
+    for (let e = read.e - 1; e >= minE; e--) fp += digits[e] || "0";
+    ip = ip.replace(/^0+(?=\d)/, ""); fp = fp.replace(/0+$/, "");
+    out.replaceChildren("يُقرأ: ", h("b", { dir: "ltr" }, tr(ip + (fp ? "," + fp : ""))), " " + label(read));
+  }
+  const cell = e => {
+    const inp = h("input", { class: "d", inputmode: "numeric", maxlength: "2", autocomplete: "off", "aria-label": "خانة" });
+    inp.addEventListener("input", () => { const c = westDigits(inp.value).replace(/\D/g, "").slice(-1); digits[e] = c; inp.value = tr(c); msg.textContent = ""; paint(); });
+    inp.addEventListener("focus", () => inp.select());
+    inputs[e] = inp; return h("td", {}, inp);
+  };
+  const field = h("input", { class: "num", inputmode: "decimal", autocomplete: "off", placeholder: "اكتب عدداً، مثل 3,25", "aria-label": "العدد" });
+  const sel = h("select", { "aria-label": "وحدة العدد" }, heads.filter(x => !x.blank).map(x => h("option", { value: x.e, selected: x === read }, label(x))));
+  const clear = () => { cells.forEach(e => { digits[e] = ""; inputs[e].value = ""; }); msg.textContent = ""; paint(); };
+  const put = () => {
+    const raw = westDigits(field.value.trim()).replace(/[٫,،]/g, ".");
+    if (!/^(\d+\.?\d*|\.\d+)$/.test(raw)) { msg.textContent = "اكتب عدداً صحيحاً أو عشرياً."; return; }
+    const [ip, fp = ""] = raw.split("."), eu = Number(sel.value), next = {};
+    let ok = true;
+    [...ip].reverse().forEach((c, i) => { const e = eu + i; if (e > maxE) { if (c !== "0") ok = false; } else next[e] = c; });
+    [...fp].forEach((c, i) => { const e = eu - 1 - i; if (e < minE) { if (c !== "0") ok = false; } else next[e] = c; });
+    if (!ok) { msg.textContent = "لا يتسع الجدول لهذا العدد."; return; }
+    cells.forEach(e => { digits[e] = next[e] || ""; inputs[e].value = tr(digits[e]); });
+    read = heads.find(x => x.e === eu); msg.textContent = ""; paint();
+  };
+  field.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); put(); } });
+  const head = heads.map(x => {
+    const th = h("th", { colspan: x.w }, x.blank ? h("small", {}, tr(x.sub)) : h("button", { type: "button", onclick: () => { read = x; paint(); } }, h("b", {}, tr(x.s)), x.sub ? h("small", {}, tr(x.sub)) : null));
+    if (!x.blank) ths.push([th, x]); return th;
+  });
+  const el = h("div", { class: "board" },
+    h("div", { class: "put" }, field, sel, h("button", { type: "button", class: "primary", onclick: put }, "ضعه في الجدول"), h("button", { type: "button", onclick: clear }, "امسح")),
+    msg,
+    h("div", { class: "scroll" }, h("table", { class: "bgrid", dir: "ltr", style: "min-width:" + cells.length * 40 + "px" }, h("thead", {}, h("tr", {}, head)), h("tbody", {}, h("tr", {}, cells.map(cell))))),
+    out);
+  paint(); return el;
+}
 function tableView(id) {
-  const t = TABLES[id];
+  const t = TABLES[id], b = BOARD_OF[id];
   return h("div", { class: "tbl" }, h("h2", {}, t.title),
-    t.strip ? h("div", { class: "strip", dir: "ltr" }, t.strip.map(([s, n]) => h("div", {}, h("b", {}, tr(s)), h("small", {}, tr(n))))) : null,
-    t.strip ? h("p", { class: "muted small" }, "من اليسار إلى اليمين: من الوحدة الأكبر إلى الأصغر.") : null,
-    h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["الوحدة", "رمزها", "ما تساويه"].map(x => h("th", {}, x)))),
-      h("tbody", {}, t.rows.map(r => h("tr", {}, r.map(c => h("td", {}, tr(c)))))))),
-    h("ul", { class: "notes" }, t.notes.map(n => h("li", {}, tr(n)))));
+    b ? h("p", { class: "muted small" }, "اكتب الرقم في خانته، أو اكتب العدد في الأعلى واختر وحدته. ثم اضغط على الوحدة التي تريد القراءة بها: الفاصلة تنتقل إلى يمين خانتها.") : null,
+    b ? board(b) : null,
+    h("details", { class: "rel", open: !b }, h("summary", {}, "العلاقات بين الوحدات"),
+      h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["الوحدة", "رمزها", "ما تساويه"].map(x => h("th", {}, x)))),
+        h("tbody", {}, t.rows.map(r => h("tr", {}, r.map(c => h("td", {}, tr(c)))))))),
+      h("ul", { class: "notes" }, t.notes.map(n => h("li", {}, tr(n))))));
 }
 const stepsView = (steps, n) => h("ol", { class: "steps" }, steps.slice(0, n || steps.length).map(s => h("li", {}, s.t ? h("span", {}, tr(s.t)) : null, s.m ? math(s.m) : null)));
 const answerText = a => typeof a === "number" || /^\d+$/.test(a) ? num(a) : a;
@@ -257,17 +416,25 @@ function ready(view) {
   g.ui.answer = h("div", { class: "answer", "aria-label": "جوابك", dir: "ltr" });
   g.ui.hint = h("div"); g.ui.feedback = h("p", { class: "feedback", "aria-live": "polite" });
   g.ui.card.replaceChildren(view, q.choices ? "" : g.ui.answer, g.ui.hint, g.ui.feedback);
+  if (q.unit && !q.choices) g.ui.answer.dataset.unit = q.unit;
   if (q.choices) { g.ui.pad.className = "pad choices"; g.ui.pad.replaceChildren(...q.choices.map(c => h("button", { type: "button", onclick: () => judge(c) }, c))); }
+  else if (q.textMode) {
+    g.ui.pad.className = "pad text-pad";
+    const inp = h("input", { type: "text", class: "text-ans", placeholder: "اكتب الإجابة هنا...", oninput: e => { g.typed = e.target.value; g.ui.answer.textContent = g.typed; } });
+    g.ui.pad.replaceChildren(inp);
+    later(() => inp.focus(), 50);
+  }
   else {
     g.ui.pad.className = "pad";
-    g.ui.pad.replaceChildren(...["1", "2", "3", "4", "5", "6", "7", "8", "9", ...(g.free ? ["del", "0", "ok"] : [",", "0", "del"])].map(k =>
-      h("button", { type: "button", class: k === "ok" ? "primary" : "", "aria-label": k === "del" ? "امسح" : k === "," ? "الفاصلة" : k === "ok" ? "تأكيد" : false, onclick: () => press(k) },
-        k === "del" ? "⌫" : k === "ok" ? "✓" : k === "," ? (eastern() ? "٫" : ",") : tr(k))));
+    const sepKey = q.frac ? "/" : ",";
+    g.ui.pad.replaceChildren(...["1", "2", "3", "4", "5", "6", "7", "8", "9", ...(g.free ? ["del", "0", "ok"] : [sepKey, "0", "del"])].map(k =>
+      h("button", { type: "button", class: k === "ok" ? "primary" : "", "aria-label": k === "del" ? "امسح" : k === "," ? "الفاصلة" : k === "/" ? "خط الكسر" : k === "ok" ? "تأكيد" : false, onclick: () => press(k) },
+        k === "del" ? "⌫" : k === "ok" ? "✓" : k === "," ? (eastern() ? "٫" : ",") : k === "/" ? "/" : tr(k))));
   }
   main.classList.toggle("tall", !!(q.column && q.column.length > 5));
   if (g.free) g.ui.extra.replaceChildren(h("button", { type: "button", onclick: () => judge(null) }, "تخطَّ السؤال"));
   else g.ui.extra.replaceChildren(...[h("button", { type: "button", onclick: e => { if (g.locked) return; g.hint = true; e.currentTarget.disabled = true;
-    g.ui.hint.replaceChildren(q.steps.length > 1 ? stepsView(q.steps, 1) : h("p", { class: "rule" }, tr(g.skill.rule))); fit(.55); } }, "تلميح"),
+    g.ui.hint.replaceChildren(q.hint ? h("p", { class: "rule" }, tr(q.hint)) : q.steps.length > 1 ? stepsView(q.steps, 1) : h("p", { class: "rule" }, tr(g.skill.rule))); fit(.55); } }, "تلميح"),
     h("button", { type: "button", onclick: () => judge(null) }, "لا أعرف"),
     g.skill.table ? h("button", { type: "button", onclick: () => openTable(g) }, "الجدول") : null,
     q.choices ? null : h("button", { type: "button", class: "primary confirm", onclick: () => press("ok") }, "تأكيد")].filter(Boolean));
@@ -287,19 +454,30 @@ function openTable(g) {
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && game && game.sheet) game.sheet.close(); });
 const digitCount = v => String(v).replace(/\D/g, "").length;
-const typedValue = g => g.q.big ? g.typed.replace(/^0+(?=\d)/, "") : Number(g.typed.replace(",", "."));
-const isRight = (q, v) => v !== null && (typeof q.a === "number" ? Math.abs(v - q.a) < 1e-9 : v === q.a);
+const typedValue = g => {
+  if (g.q.textMode) return g.typed.trim();
+  if (g.q.frac) return g.typed.trim();
+  return g.q.big ? g.typed.replace(/^0+(?=\d)/, "") : Number(g.typed.replace(",", "."));
+};
+const isRight = (q, v) => {
+  if (v === null || v === "") return false;
+  if (q.textMode) return String(v).trim() === String(q.a).trim();
+  if (q.frac) return String(v).replace(/\s+/g, "") === String(q.a).replace(/\s+/g, "");
+  return typeof q.a === "number" ? Math.abs(v - q.a) < 1e-9 : v === q.a;
+};
 function press(k) {
   const g = game; if (!g || g.locked || g.q.choices) return;
+  if (g.q.textMode) { if (k === "ok" && g.typed.trim()) judge(typedValue(g)); return; }
   if (k === "ok") { if (/\d/.test(g.typed)) judge(typedValue(g)); return; }
   if (k === "del") {
     // مسح جواب مكتمل وخاطئ يعني محاولة ثانية
     if (digitCount(g.typed) >= digitCount(g.q.a)) g.retried = true;
     g.typed = g.typed.slice(0, -1);
   }
+  else if (k === "/") { if (!g.typed.includes("/") && g.typed.length > 0) g.typed += "/"; }
   else if (k === ",") { if (!g.typed.includes(",")) g.typed += g.typed ? "," : "0,"; }
   else if (g.typed.length < 20) g.typed += k;
-  g.ui.answer.textContent = num(g.typed.replace(",", "."));
+  g.ui.answer.textContent = g.q.frac ? tr(g.typed) : num(g.typed.replace(",", "."));
   fit(.4);
   // الجواب الصحيح يُقبل فوراً دون تأكيد
   if (k !== "del" && /\d/.test(g.typed) && isRight(g.q, typedValue(g))) judge(typedValue(g));
@@ -601,18 +779,258 @@ function pageBye() {
     h("button", { type: "button", onclick: () => { window.close(); later(() => { note.textContent = "لإغلاق التطبيق: اسحب من أسفل الشاشة إلى الأعلى، أو اضغط زر الشاشة الرئيسية في هاتفك. وعلى الحاسوب أغلق النافذة."; }, 300); } }, "إغلاق التطبيق"), note];
 }
 
+
+/* ---------- صفحة الإدارة وبنك التمارين ---------- */
+function parseTableRows(rawText) {
+  const lines = rawText.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter(l => l.trim());
+  if (!lines.length) return [];
+  const delim = lines[0].includes("\t") ? "\t" : ",";
+  return lines.map(line => {
+    if (delim === "\t") return line.split("\t").map(c => c.trim());
+    const out = []; let cur = "", inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') { if (inQ && line[i + 1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+      else if (ch === "," && !inQ) { out.push(cur.trim()); cur = ""; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  });
+}
+
+function validateImportedRows(rows) {
+  const accepted = [], rejected = [];
+  const existingAsks = new Set(bank.items.map(it => it.topic + "|" + it.ask.trim()));
+  rows.forEach((cols, idx) => {
+    if (idx === 0 && (cols[0] === "المحور" || cols[3] === "السؤال")) return;
+    const rowNum = idx + 1;
+    const [topic, lvlStr, type, ask, ansRaw, choicesRaw, unit, hint, stepsRaw, checkExpr, shape, fr] = cols.map(c => (c || "").trim());
+    const errs = [];
+    if (!topic) errs.push("عمود المحور فارغ");
+    const level = Number(String(lvlStr).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+    if (![1, 2, 3, 4, 5].includes(level)) errs.push("المستوى يجب أن يكون من 1 إلى 5");
+    if (!["عدد", "كسر", "اختيار", "نص"].includes(type)) errs.push("نوع الجواب غير صالح (" + type + ")");
+    if (!ask) errs.push("نص السؤال فارغ");
+    if (!ansRaw) errs.push("الجواب الصحيح فارغ");
+    const choices = choicesRaw ? choicesRaw.split(/[؛;]/).map(s => s.trim()).filter(Boolean) : [];
+    if (type === "اختيار" && choices.length < 2) errs.push("نوع اختيار يتطلب خيارين على الأقل مفصولين بـ ؛");
+    if (checkExpr) {
+      const expected = evalMathExpr(checkExpr);
+      const givenVal = parseAnswerNum(ansRaw);
+      if (isNaN(expected)) errs.push("معادلة التحقق غير صالحة: " + checkExpr);
+      else if (isNaN(givenVal) || Math.abs(expected - givenVal) > 1e-6) {
+        errs.push("عدم تطابق رياضي: الجواب (" + ansRaw + ") لا يطابق نتيجة المعادلة (" + Math.round(expected * 1e6) / 1e6 + ")");
+      }
+    }
+    const dupKey = topic + "|" + ask;
+    if (ask && existingAsks.has(dupKey)) errs.push("سؤال مكرر موجود مسبقاً");
+    if (errs.length) rejected.push({ row: rowNum, ask: ask || "(بدون نص)", errs });
+    else {
+      existingAsks.add(dupKey);
+      const steps = stepsRaw ? stepsRaw.split("|").map(s => s.trim()).filter(Boolean) : [];
+      accepted.push({
+        id: "imp-" + Date.now() + "-" + idx,
+        topic, level, type, ask,
+        a: type === "عدد" ? Number(ansRaw.replace(",", ".")) : ansRaw,
+        choices, unit: unit || "", hint: hint || "", steps, check: checkExpr || "", shape: shape || "", fr: fr || ""
+      });
+    }
+  });
+  return { accepted, rejected };
+}
+
+function downloadBankFile() {
+  const content = "/* البنك الرسمي للتمارين - تم تصديره من صفحة الإدارة */\nwindow.OFFICIAL_BANK = " + JSON.stringify(bank, null, 2) + ";\n";
+  const blob = new Blob([content], { type: "application/javascript;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "bank.js";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+let adminTab = "import";
+function pageAdmin() {
+  if (!adminUnlocked) {
+    const pinInp = h("input", { type: "password", inputmode: "numeric", placeholder: "أدخل الرمز السري", autocomplete: "off" });
+    const msg = h("p", { class: "error" });
+    const form = h("form", { class: "panel", onsubmit: e => {
+      e.preventDefault();
+      const val = westDigits(pinInp.value.trim());
+      if (val === getPin()) { adminUnlocked = true; render(); }
+      else { msg.textContent = "الرمز السري غير صحيح."; pinInp.value = ""; pinInp.focus(); }
+    } },
+      h("h1", {}, "وضع الإدارة"),
+      h("p", { class: "muted" }, "هذه الصفحة مخصصة للمشرف لإدارة بنك التمارين واستيراد ملفات إكسل."),
+      pinInp,
+      h("button", { type: "submit", class: "primary" }, "دخول"),
+      msg
+    );
+    later(() => pinInp.focus(), 50);
+    return [form];
+  }
+
+  const tabs = h("div", { class: "admin-tabs" },
+    [["import", "استيراد إكسل"], ["browse", "البنك (" + bank.items.length + ")"], ["topics", "صفحات جديدة"], ["export", "النشر والإعدادات"]].map(([id, label]) =>
+      h("button", { type: "button", class: adminTab === id ? "primary" : "", onclick: () => { adminTab = id; render(); } }, label)
+    )
+  );
+
+  const body = [];
+  if (adminTab === "import") {
+    const ta = h("textarea", { rows: 6, class: "admin-ta", placeholder: "انسخ الصفوف من ملف إكسل (Ctrl+C) والصقها هنا مباشرة (Ctrl+V)..." });
+    const fileInp = h("input", { type: "file", accept: ".csv,.tsv,.txt,.json", onchange: e => {
+      const f = e.target.files[0]; if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => { ta.value = reader.result; };
+      reader.readAsText(f, "utf-8");
+    } });
+    const report = h("div", { class: "admin-report" });
+    let lastAccepted = [];
+
+    const runCheck = () => {
+      const txt = ta.value.trim();
+      if (!txt) { report.replaceChildren(h("p", { class: "error" }, "الصق التمارين أو اختر ملفاً أولاً.")); return; }
+      const rows = parseTableRows(txt);
+      const { accepted, rejected } = validateImportedRows(rows);
+      lastAccepted = accepted;
+      const box = [
+        h("p", {}, h("strong", { style: "color:var(--ok)" }, "مقبول: " + accepted.length), " · ", h("strong", { style: "color:var(--bad)" }, "مرفوض: " + rejected.length))
+      ];
+      if (accepted.length) {
+        box.push(h("button", { type: "button", class: "primary", onclick: () => {
+          bank.items.push(...lastAccepted);
+          saveBank();
+          ta.value = "";
+          report.replaceChildren(h("p", { class: "ok-msg" }, "تمت إضافة " + lastAccepted.length + " تمريناً بنجاح! يمكنك تجربتها الآن أو تصدير ملف bank.js للنشر."));
+          render();
+        } }, "اعتماد وإضافة المقبول (" + accepted.length + ")"));
+      }
+      if (rejected.length) {
+        box.push(h("div", { class: "rej-list" }, rejected.map(r =>
+          h("p", { class: "rej-item" }, h("b", {}, "صف " + r.row + ": "), r.ask.slice(0, 50) + " — ", h("span", {}, r.errs.join("؛ ")))
+        )));
+      }
+      report.replaceChildren(...box);
+    };
+
+    body.push(h("section", { class: "panel" },
+      h("h2", {}, "استيراد التمارين والفحص الآلي"),
+      h("p", { class: "muted" }, "يدعم اللصق المباشر من إكسل (11 عموداً) أو رفع ملف CSV. يتحقق التطبيق آلياً من «معادلة التحقق» ويكشف التكرار قبل القبول."),
+      h("label", { class: "file-lbl" }, "اختر ملف CSV/TSV (اختياري): ", fileInp),
+      ta,
+      h("div", { class: "actions" }, h("button", { type: "button", class: "primary", onclick: runCheck }, "فحص التمارين آلياً")),
+      report
+    ));
+  } else if (adminTab === "browse") {
+    const topics = [...new Set(bank.items.map(i => i.topic))];
+    const selTopic = h("select", { onchange: () => paintList() }, h("option", { value: "" }, "كل المحاور"), topics.map(t => h("option", { value: t }, t)));
+    const selLvl = h("select", { onchange: () => paintList() }, h("option", { value: "" }, "كل المستويات"), [1, 2, 3, 4, 5].map(l => h("option", { value: l }, "المستوى " + l + " (" + LEVELS[l] + ")")));
+    const listBox = h("div", { class: "bank-list" });
+    const paintList = () => {
+      const t = selTopic.value, l = selLvl.value;
+      const items = bank.items.filter(it => (!t || it.topic === t) && (!l || String(it.level) === l));
+      if (!items.length) { listBox.replaceChildren(h("p", { class: "muted" }, "لا توجد تمارين مطابقة.")); return; }
+      listBox.replaceChildren(...items.slice(0, 100).map(it => {
+        const card = h("div", { class: "bank-item" },
+          h("div", { class: "bank-meta" }, h("span", { class: "badge" }, it.topic), " · مستوى " + it.level + " · " + it.type),
+          h("p", {}, it.ask),
+          h("p", { class: "muted" }, "الجواب: ", h("b", {}, String(it.a) + (it.unit ? " " + it.unit : ""))),
+          h("div", { class: "actions" },
+            h("button", { type: "button", onclick: () => {
+              const newAsk = prompt("تعديل نص السؤال:", it.ask);
+              if (newAsk !== null && newAsk.trim()) {
+                it.ask = newAsk.trim();
+                const newAns = prompt("تعديل الجواب الصحيح:", String(it.a));
+                if (newAns !== null && newAns.trim()) it.a = it.type === "عدد" ? Number(newAns.replace(",", ".")) : newAns.trim();
+                saveBank(); paintList();
+              }
+            } }, "تعديل"),
+            h("button", { type: "button", class: "danger", onclick: () => {
+              if (confirm("حذف هذا التمرين؟")) {
+                bank.items = bank.items.filter(x => x.id !== it.id);
+                saveBank(); render();
+              }
+            } }, "حذف")
+          )
+        );
+        return card;
+      }));
+    };
+    paintList();
+    body.push(h("section", { class: "panel" },
+      h("h2", {}, "مراجعة وتعديل بنك التمارين"),
+      h("div", { class: "filters" }, selTopic, selLvl),
+      listBox
+    ));
+  } else if (adminTab === "topics") {
+    const nameInp = h("input", { type: "text", placeholder: "اسم الصفحة الجديدة (مثلاً: التناسبية)" });
+    const descInp = h("input", { type: "text", placeholder: "وصف مختصر للصفحة" });
+    const markInp = h("input", { type: "text", placeholder: "رمز مختصر (مثلاً: %)", maxlength: 4 });
+    const msg = h("p", { class: "ok-msg" });
+    body.push(h("section", { class: "panel" },
+      h("h2", {}, "إنشاء صفحة تمارين جديدة"),
+      h("p", { class: "muted" }, "يمكنك إنشاء صفحة جديدة هنا، أو استيراد تمارين باسم محور جديد وستُنشأ الصفحة تلقائياً."),
+      nameInp, descInp, markInp,
+      h("button", { type: "button", class: "primary", onclick: () => {
+        const title = nameInp.value.trim();
+        if (!title) return;
+        bank.topics = bank.topics || [];
+        if (!bank.topics.some(t => t.title === title)) {
+          bank.topics.push({ title, desc: descInp.value.trim() || "تمارين مضافة من الإدارة", mark: markInp.value.trim() || "★" });
+          saveBank();
+          msg.textContent = "تم إنشاء الصفحة «" + title + "» وستظهر في القائمة الرئيسية.";
+          nameInp.value = ""; descInp.value = ""; markInp.value = "";
+        }
+      } }, "إنشاء الصفحة"),
+      msg
+    ));
+  } else {
+    const newPin = h("input", { type: "password", inputmode: "numeric", placeholder: "رمز سري جديد (4 أرقام)" });
+    const pinMsg = h("p", { class: "ok-msg" });
+    body.push(h("section", { class: "panel" },
+      h("h2", {}, "نشر التمارين على GitHub"),
+      h("p", { class: "muted" }, "التعديلات الحالية محفوظة على جهازك فقط. ليراها جميع التلاميذ، صدّر ملف bank.js وارفعه إلى مستودعك في GitHub."),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "primary", onclick: downloadBankFile }, "تصدير ملف bank.js للنشر"),
+        h("button", { type: "button", onclick: () => {
+          if (confirm("استعادة البنك الرسمي وإلغاء التعديلات المحلية على هذا الجهاز؟")) {
+            localStorage.removeItem(BANK_KEY); bank = loadBank(); syncCustomTopics(); render();
+          }
+        } }, "استعادة البنك الرسمي")
+      )
+    ));
+    body.push(h("section", { class: "panel" },
+      h("h2", {}, "تغيير الرمز السري"),
+      newPin,
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "primary", onclick: () => {
+          const v = westDigits(newPin.value.trim());
+          if (v.length >= 4) { setPin(v); newPin.value = ""; pinMsg.textContent = "تم تحديث الرمز السري بنجاح."; }
+        } }, "حفظ الرمز الجديد"),
+        h("button", { type: "button", onclick: () => { adminUnlocked = false; go("#home"); } }, "قفل الإدارة")
+      ),
+      pinMsg
+    ));
+  }
+
+  return [h("h1", {}, "إعدادات الإدارة"), tabs, ...body];
+}
+
 /* ---------- التوجيه ---------- */
 function render() {
   clearTimers(); hush();
   let hash = location.hash.slice(1) || "home";
   if (game && hash !== "play" && hash !== "result") { if (!game.result && game.n) { finishSilently(); } game = null; }
-  if (!me() && hash !== "install" && hash !== "bye") hash = "students";
+  if (!me() && hash !== "install" && hash !== "bye" && hash !== "admin") hash = "students";
   let page;
   document.getElementById("back").hidden = !me();
   document.getElementById("exit").hidden = !me();
   if (hash === "bye") page = pageBye();
   else if (hash === "students") page = pageStudents();
   else if (hash === "install") page = pageInstall();
+  else if (hash === "admin") page = pageAdmin();
   else if (hash === "me") page = pageMe();
   else if (hash === "shop") page = pageShop();
   else if (hash === "classic") page = pageClassic();
@@ -647,6 +1065,7 @@ document.addEventListener("keydown", e => {
   if (!game || game.result || game.locked || e.ctrlKey || e.metaKey || e.altKey || game.q.choices) return;
   const k = e.key.replace(/[٠-٩]/, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
   if (/^\d$/.test(k)) press(k);
+  else if (k === "/" && game.q.frac) press("/");
   else if (k === "," || k === "." || k === "٫") press(",");
   else if (k === "Backspace") press("del");
   else if (k === "Enter" && !e.target.closest(".actions, .quiet, nav")) press("ok");

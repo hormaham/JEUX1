@@ -682,4 +682,120 @@ const TIMEPROB = [
 ];
 K("time-prob", "time", "الزمن: وضعيات مشكلة", 3, 0, RULEPROB + RULETIME, L => pick(TIMEPROB, L), Object.assign(TG(...PT), { table: "time" }));
 
+
+/* ---------- الكسور (مولّد برمجي متجدد + دعم بنك المسائل اللفظية) ---------- */
+CATS.push({ id: "frac", title: "الكسور", desc: "الاختزال والجمع والطرح والضرب والقسمة ومسائل الكسور", mark: "¾" });
+
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) { const t = b; b = a % b; a = t; } return a || 1; };
+const lcm = (a, b) => (a * b) / gcd(a, b);
+const red = (n, d) => { const g = gcd(n, d); return [n / g, d / g]; };
+const fStr = (n, d) => { const [rn, rd] = red(n, d); return rd === 1 ? rn : rn + "/" + rd; };
+const fAns = (n, d) => { const [rn, rd] = red(n, d); return rd === 1 ? { a: rn, frac: false } : { a: rn + "/" + rd, frac: true }; };
+
+// 1. اختزال الكسور
+K("frac-simp", "frac", "اختزال الكسور", 1, 12,
+  "لِاختزال كسر نقسم البسط والمقام على القاسم المشترك الأكبر لهما حتى يصبح في أبسط صورة.",
+  L => {
+    const baseD = at(L, [[2, 5], [3, 8], [4, 12], [5, 15], [7, 20]]);
+    const mult = at(L, [[2, 4], [2, 6], [3, 9], [4, 12], [5, 15]]);
+    let d, n;
+    do { d = R(baseD[0], baseD[1]); n = R(1, d - 1); } while (gcd(n, d) !== 1);
+    const k = R(mult[0], mult[1]);
+    const N0 = n * k, D0 = d * k;
+    const ans = fAns(n, d);
+    return Q([], ans.a, [
+      S("القاسم المشترك الأكبر بين " + N0 + " و" + D0 + " هو " + k),
+      S("نقسم البسط والمقام على " + k + ": " + N0 + " ÷ " + k + " = " + n + " و " + D0 + " ÷ " + k + " = " + d),
+      S("الكسر المختزل: " + ans.a)
+    ], { ask: "اختزل الكسر التالي إلى أبسط صورة: " + N0 + "/" + D0, frac: true, hint: "اقسم البسط والمقام على " + k + "." });
+  });
+
+// 2. جمع وطرح الكسور
+K("frac-add", "frac", "جمع وطرح الكسور", 2, 16,
+  "لجمع أو طرح كسرين نوحّد المقامين أولاً، ثم نجمع أو نطرح البسطين ونختزل النتيجة إلى أبسط صورة.",
+  L => {
+    const isSub = R(0, 1) === 1;
+    let n1, d1, n2, d2;
+    if (L === 1) {
+      d1 = d2 = R(3, 10);
+      if (isSub) { n1 = R(2, d1 - 1); n2 = R(1, n1 - 1); }
+      else { n1 = R(1, d1 - 1); n2 = R(1, d1 - 1); }
+    } else if (L === 2) {
+      const k = R(2, 4);
+      d1 = R(2, 6); d2 = d1 * k;
+      n1 = R(1, d1 - 1); n2 = R(1, d2 - 1);
+      if (isSub && n1 * k <= n2) { const t = n1; n1 = Math.max(2, Math.ceil(n2 / k) + 1); if (n1 * k <= n2) n2 = 1; }
+    } else if (L === 3) {
+      d1 = R(2, 7); do { d2 = R(3, 8); } while (d2 === d1);
+      n1 = R(1, d1 - 1); n2 = R(1, d2 - 1);
+      if (isSub && n1 * d2 <= n2 * d1) { const tn = n1, td = d1; n1 = n2; d1 = d2; n2 = tn; d2 = td; }
+      if (isSub && n1 * d2 === n2 * d1) n1++;
+    } else {
+      d1 = R(3, L === 4 ? 9 : 12); do { d2 = R(4, L === 4 ? 10 : 15); } while (d2 === d1);
+      n1 = R(1, d1 + 2); n2 = R(1, d2 - 1);
+      if (isSub && n1 * d2 <= n2 * d1) { const tn = n1, td = d1; n1 = n2; d1 = d2; n2 = tn; d2 = td; }
+      if (isSub && n1 * d2 === n2 * d1) n1++;
+    }
+    const M = lcm(d1, d2);
+    const a1 = n1 * (M / d1), a2 = n2 * (M / d2);
+    const rn = isSub ? a1 - a2 : a1 + a2;
+    const ans = fAns(rn, M);
+    const op = isSub ? "−" : "+";
+    const steps = d1 === d2
+      ? [S("المقام موحّد (" + M + ")، نحسب البسط: " + n1 + " " + op + " " + n2 + " = " + rn), S("النتيجة في أبسط صورة: " + ans.a)]
+      : [S("المقام المشترك الأصغر هو " + M), S("نوحّد المقامين: " + a1 + "/" + M + " " + op + " " + a2 + "/" + M + " = " + rn + "/" + M), S("النتيجة في أبسط صورة: " + ans.a)];
+    return Q([], ans.a, steps, {
+      ask: "احسب في أبسط صورة: " + n1 + "/" + d1 + " " + op + " " + n2 + "/" + d2,
+      frac: ans.frac,
+      hint: d1 === d2 ? "المقام موحّد، اجمع أو اطرح البسطين فقط ثم اختزل." : "وحّد المقامين إلى " + M + " أولاً."
+    });
+  });
+
+// 3. ضرب وقسمة الكسور
+K("frac-mul", "frac", "ضرب وقسمة الكسور", 3, 18,
+  "لضرب كسرين نضرب البسط في البسط والمقام في المقام. وللقسمة على كسر نضرب في مقلوبه، ثم نختزل النتيجة.",
+  L => {
+    const isDiv = L >= 3 && (L >= 4 || R(0, 1) === 1);
+    const maxD = at(L, [5, 8, 10, 12, 15]);
+    const d1 = R(2, maxD), d2 = R(2, maxD);
+    const n1 = R(1, d1 - 1 + (L >= 4 ? 3 : 0));
+    const n2 = R(1, d2 - 1 + (L >= 4 ? 3 : 0));
+    let rn, rd, steps, ask, hint;
+    if (!isDiv) {
+      rn = n1 * n2; rd = d1 * d2;
+      const ans = fAns(rn, rd);
+      ask = "احسب الجداء في أبسط صورة: " + n1 + "/" + d1 + " × " + n2 + "/" + d2;
+      hint = "اضرب البسط في البسط والمقام في المقام، ثم اختزل.";
+      steps = [S("البسط: " + n1 + " × " + n2 + " = " + rn), S("المقام: " + d1 + " × " + d2 + " = " + rd), S("بعد الاختزال: " + ans.a)];
+      return Q([], ans.a, steps, { ask, frac: ans.frac, hint });
+    } else {
+      rn = n1 * d2; rd = d1 * n2;
+      const ans = fAns(rn, rd);
+      ask = "احسب خارج القسمة في أبسط صورة: " + n1 + "/" + d1 + " ÷ " + n2 + "/" + d2;
+      hint = "اضرب الكسر الأول في مقلوب الكسر الثاني (" + d2 + "/" + n2 + ").";
+      steps = [S("نحول القسمة إلى ضرب في المقلوب: " + n1 + "/" + d1 + " × " + d2 + "/" + n2), S("نحسب: " + rn + "/" + rd), S("بعد الاختزال: " + ans.a)];
+      return Q([], ans.a, steps, { ask, frac: ans.frac, hint });
+    }
+  });
+
+// 4. مسائل لفظية في الكسور (هجينة: من بنك الإدارة أولاً، ثم مولّد احتياطي)
+K("frac-prob", "frac", "الكسور: مسائل لفظية", 3, 25,
+  "اقرأ المسألة بتركيز، حدّد الكسر المطلوب أو الكمية الكلية، ثم نفّذ العمليات خطوة بخطوة.",
+  L => {
+    if (typeof window !== "undefined" && window.__pickBankItem) {
+      const b = window.__pickBankItem("الكسور", L);
+      if (b) return b;
+    }
+    const d = P([3, 4, 5, 6, 8]), n = R(1, d - 1);
+    const k = R(2, L * 4 + 3), tot = d * k, ans = n * k;
+    return Q([], ans, [
+      S("نحسب قيمة الجزء الواحد: " + tot + " ÷ " + d + " = " + k),
+      S("نضرب في البسط: " + k + " × " + n + " = " + ans)
+    ], {
+      ask: "لدى تاجر " + tot + " كلغ من الأرز، باع " + n + "/" + d + " الكمية. كم كيلوغراماً باع؟",
+      unit: "كلغ",
+      hint: "اقسم الكمية الكلية على المقام ثم اضرب في البسط."
+    });
+  });
+
 if (typeof module !== "undefined") module.exports = { CATS, SKILLS, DAYS, FLASH, FLASH_OPTIONS, TABLES };

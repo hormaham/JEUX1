@@ -178,3 +178,40 @@ body.playing .card.right{border-color:var(--good);box-shadow:inset 0 0 0 2px var
 .party-box.light{background:var(--surface);color:var(--ink);border-color:var(--field);width:min(100%,520px);text-align:start}
 .party-box.light button.primary{background:var(--field);color:var(--on-field);border-color:var(--star)}
 .playing .actions button{font-size:.88rem}
+/* لوحة التحويل الأفقية */
+.board{display:flex;flex-direction:column;gap:6px}
+.put{display:flex;flex-wrap:wrap;gap:6px}
+.put .num{flex:1 1 150px;width:auto;min-height:46px}.put select{flex:1 1 120px;width:auto}
+.put button{flex:1 1 auto;min-height:46px;padding:2px 10px}
+.tbl table.bgrid{width:100%;table-layout:fixed;border-collapse:collapse}
+.tbl table.bgrid th,.tbl table.bgrid td{padding:0;border:2px solid var(--ink);text-align:center}
+.bgrid th{background:var(--surface)}
+.board .scroll{direction:ltr}
+.bgrid th button{width:100%;min-height:50px;border:0;border-radius:0;background:transparent;padding:2px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25;font-size:.82rem;overflow:hidden}
+.bgrid th button small{font-size:.62rem;font-weight:500;color:var(--muted)}
+.bgrid th.on button{background:var(--field);color:var(--star)}.bgrid th.on small{color:var(--on-field)}
+.bgrid td{position:relative;height:54px}
+.bgrid td input.d{width:100%;height:100%;border:0;border-radius:0;background:transparent;text-align:center;font:700 1.4rem var(--display);padding:0}
+.bgrid td.cm{background:rgba(212,160,0,.2);box-shadow:inset -4px 0 0 var(--flag-red)}
+.bgrid td.cm::after{content:",";position:absolute;right:-3px;bottom:0;z-index:2;font:900 2.4rem/1 var(--display);color:var(--flag-red);pointer-events:none}
+.board-out{font-weight:700;font-size:1.1rem;min-height:1.6em}.board-out b{color:var(--accent)}
+details.rel summary{margin-bottom:6px}
+
+/* ---------- تنسيقات الإدارة والكسور (v8) ---------- */
+.answer[data-unit]::after { content: " " attr(data-unit); font-size: .6em; color: var(--muted); margin-inline-start: .25em; }
+.admin-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.admin-tabs button { flex: 1 1 auto; padding: 8px 10px; font-size: .9rem; }
+.admin-ta { width: 100%; font-family: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; resize: vertical; background: var(--bg); color: var(--ink); }
+.admin-report { margin-top: 10px; }
+.rej-list { max-height: 220px; overflow-y: auto; border: 1px solid var(--bad); border-radius: 8px; padding: 8px; margin-top: 8px; background: rgba(208,28,31,.06); }
+.rej-item { font-size: .85rem; margin: 4px 0; color: var(--bad); }
+.ok-msg { color: var(--ok); font-weight: 700; margin-top: 8px; }
+.filters { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.filters select { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.bank-list { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; }
+.bank-item { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--bg); }
+.bank-meta { font-size: .8rem; color: var(--muted); margin-bottom: 4px; }
+.file-lbl { display: block; font-size: .9rem; margin: 6px 0; }
+.pad.text-pad { display: block; }
+.text-ans { width: 100%; padding: 12px; font-size: 1.1rem; border-radius: 10px; border: 2px solid var(--accent); text-align: center; }
+button.danger { color: var(--bad); border-color: var(--bad); }
