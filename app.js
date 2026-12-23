@@ -60,7 +60,7 @@ function h(tag, attrs, ...kids) {
   return el;
 }
 const eastern = () => me() && me().digits === "e";
-const tr = s => eastern() ? String(s).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]) : String(s);
+const tr = s => eastern() ? String(s).replace(/(\d),(?=\d)/g, "$1٫").replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]) : String(s);
 const num = n => tr(String(n).replace(".", eastern() ? "٫" : ","));
 function tok(t) {
   if (typeof t === "number") return num(t);
@@ -76,6 +76,16 @@ function questionView(q, small) {
   if (q.ask) return h("div", { class: "ask" }, h("strong", {}, tr(q.ask)), q.q.length ? math(q.q, small ? "" : "big") : null);
   if (q.column && !small) return h("div", { class: "column" }, q.column.map(x => h("bdi", {}, num(x))));
   return math(questionTokens(q), (small ? "" : "big") + (q.q.length > 5 || q.q.join("").length > 11 ? " long" : ""));
+}
+// جدول التحويلات: يُعرض في صفحة الفنية وفي نافذة أثناء التمرين
+function tableView(id) {
+  const t = TABLES[id];
+  return h("div", { class: "tbl" }, h("h2", {}, t.title),
+    t.strip ? h("div", { class: "strip", dir: "ltr" }, t.strip.map(([s, n]) => h("div", {}, h("b", {}, tr(s)), h("small", {}, tr(n))))) : null,
+    t.strip ? h("p", { class: "muted small" }, "من اليسار إلى اليمين: من الوحدة الأكبر إلى الأصغر.") : null,
+    h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["الوحدة", "رمزها", "ما تساويه"].map(x => h("th", {}, x)))),
+      h("tbody", {}, t.rows.map(r => h("tr", {}, r.map(c => h("td", {}, tr(c)))))))),
+    h("ul", { class: "notes" }, t.notes.map(n => h("li", {}, tr(n)))));
 }
 const stepsView = (steps, n) => h("ol", { class: "steps" }, steps.slice(0, n || steps.length).map(s => h("li", {}, s.t ? h("span", {}, tr(s.t)) : null, s.m ? math(s.m) : null)));
 const answerText = a => typeof a === "number" || /^\d+$/.test(a) ? num(a) : a;
@@ -175,7 +185,8 @@ function pageSkill(s) {
   });
   paintSettings(); example(); paintInfo();
   return [h("h1", {}, tr(s.title)), h("p", { class: "rule" }, tr(s.rule)), settings,
-    h("button", { type: "button", class: "primary big-start", onclick: () => start(s, cfg) }, "ابدأ التدريب"), info, box];
+    h("button", { type: "button", class: "primary big-start", onclick: () => start(s, cfg) }, "ابدأ التدريب"),
+    s.table ? h("details", { class: "panel", open: true }, h("summary", {}, "جدول التحويلات"), tableView(s.table)) : null, info, box];
 }
 
 /* ---------- الجولة ---------- */
@@ -258,9 +269,23 @@ function ready(view) {
   else g.ui.extra.replaceChildren(...[h("button", { type: "button", onclick: e => { if (g.locked) return; g.hint = true; e.currentTarget.disabled = true;
     g.ui.hint.replaceChildren(q.steps.length > 1 ? stepsView(q.steps, 1) : h("p", { class: "rule" }, tr(g.skill.rule))); fit(.55); } }, "تلميح"),
     h("button", { type: "button", onclick: () => judge(null) }, "لا أعرف"),
+    g.skill.table ? h("button", { type: "button", onclick: () => openTable(g) }, "الجدول") : null,
     q.choices ? null : h("button", { type: "button", class: "primary confirm", onclick: () => press("ok") }, "تأكيد")].filter(Boolean));
   fit(.4);
 }
+// نافذة جدول التحويلات: يتوقف الوقت وتُجمَّد الإجابة حتى تُغلق
+function openTable(g) {
+  if (g.locked || g.sheet) return;
+  g.locked = g.waiting = true; g.sheetAt = Date.now();
+  const close = () => {
+    if (!g.sheet) return;
+    g.started += Date.now() - g.sheetAt; g.since = Date.now(); g.waiting = g.locked = false; g.sheet = null; box.remove();
+  };
+  const box = h("div", { class: "party sheet", role: "dialog", "aria-modal": "true", "aria-label": "جدول التحويلات" },
+    h("div", { class: "party-box light" }, tableView(g.skill.table), h("button", { type: "button", class: "primary", onclick: close }, "إغلاق")));
+  g.sheet = { close }; main.append(box); box.querySelector("button.primary").focus({ preventScroll: true });
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && game && game.sheet) game.sheet.close(); });
 const digitCount = v => String(v).replace(/\D/g, "").length;
 const typedValue = g => g.q.big ? g.typed.replace(/^0+(?=\d)/, "") : Number(g.typed.replace(",", "."));
 const isRight = (q, v) => v !== null && (typeof q.a === "number" ? Math.abs(v - q.a) < 1e-9 : v === q.a);

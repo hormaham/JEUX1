@@ -168,3 +168,13 @@ body.playing .card.right{border-color:var(--good);box-shadow:inset 0 0 0 2px var
   .toast{min-height:24px}
 }
 .tile.free{border-top-color:var(--star)}
+/* جدول التحويلات */
+.tbl{display:flex;flex-direction:column;gap:8px;text-align:start}
+.tbl h2{font-size:1.1rem}
+.strip{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px}
+.strip>div{flex:1 0 auto;min-width:58px;display:flex;flex-direction:column;align-items:center;border:2px solid var(--line);border-bottom:4px solid var(--star);border-radius:8px;padding:2px 4px;background:var(--surface)}
+.strip b{font:700 1rem var(--display);line-height:1.5}.strip small{font-size:.7rem;line-height:1.3;color:var(--muted);text-align:center}
+.tbl table{font-size:.85rem}
+.party-box.light{background:var(--surface);color:var(--ink);border-color:var(--field);width:min(100%,520px);text-align:start}
+.party-box.light button.primary{background:var(--field);color:var(--on-field);border-color:var(--star)}
+.playing .actions button{font-size:.88rem}
