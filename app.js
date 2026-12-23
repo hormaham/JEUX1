@@ -874,7 +874,7 @@ function pageAdmin() {
   }
 
   const tabs = h("div", { class: "admin-tabs" },
-    [["import", "استيراد إكسل"], ["browse", "البنك (" + bank.items.length + ")"], ["topics", "صفحات جديدة"], ["export", "النشر والإعدادات"]].map(([id, label]) =>
+    [["import", "استيراد إكسل"], ["stats", "الإحصائيات"], ["browse", "البنك (" + bank.items.length + ")"], ["topics", "صفحات جديدة"], ["export", "النشر والإعدادات"]].map(([id, label]) =>
       h("button", { type: "button", class: adminTab === id ? "primary" : "", onclick: () => { adminTab = id; render(); } }, label)
     )
   );
@@ -925,6 +925,67 @@ function pageAdmin() {
       h("div", { class: "actions" }, h("button", { type: "button", class: "primary", onclick: runCheck }, "فحص التمارين آلياً")),
       report
     ));
+  } else if (adminTab === "stats") {
+    const genSkills = SKILLS.filter(s => !s.id.startsWith("bank-"));
+    const catTitles = new Set(CATS.map(c => c.title));
+    const extraTopics = [...new Set(bank.items.map(i => i.topic).filter(t => t && !catTitles.has(t)))];
+    const allRows = [
+      ...CATS.map(c => ({
+        title: c.title,
+        genCount: genSkills.filter(s => s.cat === c.id).length,
+        items: bank.items.filter(i => i.topic === c.title)
+      })),
+      ...extraTopics.map(t => ({
+        title: t,
+        genCount: 0,
+        items: bank.items.filter(i => i.topic === t)
+      }))
+    ];
+    const lvlTotals = [0, 0, 0, 0, 0];
+    let grandImported = 0, grandGen = 0;
+
+    const trs = allRows.map(r => {
+      const counts = [1, 2, 3, 4, 5].map((l, idx) => {
+        const c = r.items.filter(i => Number(i.level) === l).length;
+        lvlTotals[idx] += c;
+        return c;
+      });
+      const sum = r.items.length;
+      grandImported += sum;
+      grandGen += r.genCount;
+      const genText = r.genCount ? num(r.genCount) + " فنيات (∞)" : "—";
+      return h("tr", {},
+        h("td", {}, h("b", {}, tr(r.title))),
+        h("td", { style: r.genCount ? "color:var(--accent);font-weight:700" : "color:var(--muted)" }, genText),
+        ...counts.map(c => h("td", { style: c ? "font-weight:700" : "color:var(--muted)" }, num(c))),
+        h("td", { style: sum ? "font-weight:700;color:var(--good)" : "color:var(--muted)" }, num(sum))
+      );
+    });
+
+    trs.push(h("tr", { style: "border-top:2px solid var(--accent);background:var(--bg);font-weight:700" },
+      h("td", {}, "المجموع الكلي"),
+      h("td", {}, num(grandGen) + " فنية (∞)"),
+      ...lvlTotals.map(c => h("td", {}, num(c))),
+      h("td", { style: "color:var(--good)" }, num(grandImported))
+    ));
+
+    body.push(
+      h("div", { class: "stats panel" },
+        stat(num(CATS.length), "المحاور"),
+        stat(num(grandGen) + " (∞)", "فنيات المولّد البرمجي"),
+        stat(num(grandImported), "تمارين البنك المستوردة")
+      ),
+      h("section", { class: "panel" },
+        h("h2", {}, "جدول إحصائيات المحتوى حسب المحور والمستوى"),
+        h("p", { class: "muted small" }, "يعرض هذا الجدول عدد فنيات المولّد البرمجي المتجدد (∞) وعدد التمارين المستوردة في كل مستوى (من م1 سهل إلى م5 عالمي) لضمان توازن البنك."),
+        h("div", { class: "scroll" },
+          h("table", {},
+            h("thead", {}, h("tr", {}, ["المحور", "المولّد البرمجي", "م1", "م2", "م3", "م4", "م5", "المستورد"].map(t => h("th", {}, t)))),
+            h("tbody", {}, trs)
+          )
+        )
+      )
+    );
   } else if (adminTab === "browse") {
     const topics = [...new Set(bank.items.map(i => i.topic))];
     const selTopic = h("select", { onchange: () => paintList() }, h("option", { value: "" }, "كل المحاور"), topics.map(t => h("option", { value: t }, t)));
