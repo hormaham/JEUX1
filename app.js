@@ -82,7 +82,7 @@ window.__pickBankItem = function(topic, level) {
 };
 
 function syncCustomTopics() {
-  const builtInNames = new Set(["الكسور"]);
+  const builtInNames = new Set(["الكسور", "مساحات الأشكال الهندسية"]);
   const names = new Set((bank.topics || []).map(t => t.title));
   bank.items.forEach(it => { if (it.topic && !builtInNames.has(it.topic)) names.add(it.topic); });
   names.forEach(title => {
@@ -173,8 +173,82 @@ function tok(t) {
 // مع الأرقام المشرقية تُكتب العملية من اليمين إلى اليسار
 const math = (tokens, cls) => h("span", { class: "eq " + (cls || ""), dir: eastern() ? "rtl" : "ltr" }, tokens.map(t => h("bdi", {}, tok(t))));
 const questionTokens = q => q.q.includes("?") ? q.q : [...q.q, "=", "?"];
+
+// رسم تلقائي للأشكال الهندسية وأبعادها (SVG) للمولّد البرمجي ولعمود «الشكل» في إكسل
+function parseShapeSpec(raw) {
+  if (!raw) return null;
+  if (typeof raw === "object") return raw;
+  const s = westDigits(String(raw).trim()).replace(/،/g, ",");
+  const nums = (s.match(/\d+(?:[.,]\d+)?/g) || []).map(x => x.replace(",", "."));
+  const uMatch = s.match(/(كلم|ديكام|هكتم|دسم|ملم|سم|م)(?!²)/);
+  const u = uMatch ? uMatch[1] : "";
+  if (/مربع/.test(s) && nums.length >= 1) return { kind: "square", a: nums[0], u };
+  if (/مستطيل/.test(s) && nums.length >= 2) return { kind: "rect", a: nums[0], b: nums[1], u };
+  if (/مثلث/.test(s) && nums.length >= 2) return { kind: "tri", b: nums[0], h: nums[1], u };
+  if (/متوازي/.test(s) && nums.length >= 2) return { kind: "para", b: nums[0], h: nums[1], u };
+  if (/معين/.test(s) && nums.length >= 2) return { kind: "rhombus", d1: nums[0], d2: nums[1], u };
+  if (/شبه\s*منحرف/.test(s) && nums.length >= 3) return { kind: "trap", B: nums[0], b: nums[1], h: nums[2], u };
+  if (/(دائرة|قرص)/.test(s) && nums.length >= 1) return { kind: "circle", r: nums[0], diam: /قطر/.test(s) && !/نصف/.test(s), u };
+  return null;
+}
+
+function shapeView(raw) {
+  const sh = parseShapeSpec(raw);
+  if (!sh) return null;
+  const L = (v, u) => num(v) + (u ? " " + u : "");
+  const u = sh.u || "";
+  const stroke = "var(--field)", fill = "rgba(11,110,117,.12)", dash = "var(--bead)", txt = "var(--ink)";
+  let body = "";
+  if (sh.kind === "square") {
+    body = `<rect x="75" y="18" width="90" height="90" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <path d="M75,30 H87 V18" fill="none" stroke="${dash}" stroke-width="1.8"/>
+      <text x="120" y="126" text-anchor="middle" fill="${txt}" font-size="14" font-weight="700">${L(sh.a, u)}</text>
+      <text x="176" y="68" text-anchor="start" fill="${txt}" font-size="14" font-weight="700">${L(sh.a, u)}</text>`;
+  } else if (sh.kind === "rect") {
+    body = `<rect x="42" y="22" width="156" height="82" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <path d="M42,34 H54 V22" fill="none" stroke="${dash}" stroke-width="1.8"/>
+      <text x="120" y="123" text-anchor="middle" fill="${txt}" font-size="14" font-weight="700">${L(sh.a, u)}</text>
+      <text x="206" y="68" text-anchor="start" fill="${txt}" font-size="14" font-weight="700">${L(sh.b, u)}</text>`;
+  } else if (sh.kind === "tri") {
+    body = `<polygon points="40,108 200,108 135,20" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
+      <line x1="135" y1="20" x2="135" y2="108" stroke="${dash}" stroke-width="2" stroke-dasharray="5,4"/>
+      <path d="M135,96 H147 V108" fill="none" stroke="${dash}" stroke-width="1.8"/>
+      <text x="120" y="128" text-anchor="middle" fill="${txt}" font-size="14" font-weight="700">${L(sh.b, u)}</text>
+      <text x="142" y="68" text-anchor="start" fill="${dash}" font-size="13" font-weight="700">${L(sh.h, u)}</text>`;
+  } else if (sh.kind === "para") {
+    body = `<polygon points="36,106 176,106 206,24 66,24" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
+      <line x1="66" y1="24" x2="66" y2="106" stroke="${dash}" stroke-width="2" stroke-dasharray="5,4"/>
+      <path d="M66,94 H78 V106" fill="none" stroke="${dash}" stroke-width="1.8"/>
+      <text x="106" y="126" text-anchor="middle" fill="${txt}" font-size="14" font-weight="700">${L(sh.b, u)}</text>
+      <text x="73" y="68" text-anchor="start" fill="${dash}" font-size="13" font-weight="700">${L(sh.h, u)}</text>`;
+  } else if (sh.kind === "rhombus") {
+    body = `<polygon points="120,16 204,66 120,116 36,66" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
+      <line x1="36" y1="66" x2="204" y2="66" stroke="${dash}" stroke-width="1.8" stroke-dasharray="5,4"/>
+      <line x1="120" y1="16" x2="120" y2="116" stroke="${dash}" stroke-width="1.8" stroke-dasharray="5,4"/>
+      <text x="164" y="60" text-anchor="middle" fill="${txt}" font-size="13" font-weight="700">${L(sh.d1, u)}</text>
+      <text x="126" y="42" text-anchor="start" fill="${dash}" font-size="13" font-weight="700">${L(sh.d2, u)}</text>`;
+  } else if (sh.kind === "trap") {
+    body = `<polygon points="36,108 204,108 174,24 66,24" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
+      <line x1="66" y1="24" x2="66" y2="108" stroke="${dash}" stroke-width="2" stroke-dasharray="5,4"/>
+      <path d="M66,96 H78 V108" fill="none" stroke="${dash}" stroke-width="1.8"/>
+      <text x="120" y="17" text-anchor="middle" fill="${txt}" font-size="13" font-weight="700">${L(sh.b, u)}</text>
+      <text x="120" y="128" text-anchor="middle" fill="${txt}" font-size="14" font-weight="700">${L(sh.B, u)}</text>
+      <text x="73" y="70" text-anchor="start" fill="${dash}" font-size="13" font-weight="700">${L(sh.h, u)}</text>`;
+  } else if (sh.kind === "circle") {
+    const val = sh.diam ? Number(sh.r) * 2 : sh.r;
+    const x1 = sh.diam ? 70 : 120;
+    const lbl = sh.diam ? "القطر: " + L(val, u) : "نق = " + L(val, u);
+    body = `<circle cx="120" cy="66" r="50" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <circle cx="120" cy="66" r="3" fill="${stroke}"/>
+      <line x1="${x1}" y1="66" x2="170" y2="66" stroke="${dash}" stroke-width="2.2"/>
+      <text x="120" y="56" text-anchor="middle" fill="${txt}" font-size="13" font-weight="700">${lbl}</text>`;
+  } else return null;
+  const box = h("div", { class: "shape-box", "aria-hidden": "true" });
+  box.innerHTML = `<svg viewBox="0 0 240 136" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+  return box;
+}
 function questionView(q, small) {
-  if (q.ask) return h("div", { class: "ask" }, h("strong", {}, tr(q.ask)), q.q.length ? math(q.q, small ? "" : "big") : null);
+  if (q.ask) return h("div", { class: "ask" }, h("strong", {}, tr(q.ask)), q.shape ? shapeView(q.shape) : null, q.q.length ? math(q.q, small ? "" : "big") : null);
   if (q.column && !small) return h("div", { class: "column" }, q.column.map(x => h("bdi", {}, num(x))));
   return math(questionTokens(q), (small ? "" : "big") + (q.q.length > 5 || q.q.join("").length > 11 ? " long" : ""));
 }

@@ -215,3 +215,8 @@ details.rel summary{margin-bottom:6px}
 .pad.text-pad { display: block; }
 .text-ans { width: 100%; padding: 12px; font-size: 1.1rem; border-radius: 10px; border: 2px solid var(--accent); text-align: center; }
 button.danger { color: var(--bad); border-color: var(--bad); }
+
+/* ---------- رسم الأشكال الهندسية التلقائي (v9) ---------- */
+.shape-box { width: 100%; max-width: 240px; margin: 2px auto; }
+.shape-box svg { width: 100%; height: auto; max-height: 125px; display: block; }
+.playing .shape-box svg { max-height: 108px; }
