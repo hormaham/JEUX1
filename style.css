@@ -220,3 +220,7 @@ button.danger { color: var(--bad); border-color: var(--bad); }
 .shape-box { width: 100%; max-width: 240px; margin: 2px auto; }
 .shape-box svg { width: 100%; height: auto; max-height: 125px; display: block; }
 .playing .shape-box svg { max-height: 108px; }
+
+/* ---------- الترجمة الفرنسية للتمارين اللفظية (v11) ---------- */
+.ask-fr { display: block; direction: ltr; font-size: .82em; font-weight: 500; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+.playing .card .ask-fr { font-size: .78em; }

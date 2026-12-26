@@ -82,7 +82,7 @@ window.__pickBankItem = function(topic, level) {
 };
 
 function syncCustomTopics() {
-  const builtInNames = new Set(["الكسور", "مساحات الأشكال الهندسية"]);
+  const builtInNames = new Set(["الكسور", "مساحات الأشكال الهندسية", "المسافة والسرعة والزمن", "التناسبية"]);
   const names = new Set((bank.topics || []).map(t => t.title));
   bank.items.forEach(it => { if (it.topic && !builtInNames.has(it.topic)) names.add(it.topic); });
   names.forEach(title => {
@@ -141,7 +141,7 @@ const BADGES = [
 let db = { profiles: {}, current: null }, storageOk = true;
 try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.profiles) db = x; } catch (e) { storageOk = false; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); storageOk = true; } catch (e) { storageOk = false; } };
-const blank = name => ({ name, digits: "w", girl: false, startLevel: 1, cfg: {}, coins: 0, xp: 0, skills: {}, badges: {}, gifts: [], sessions: [], ops: [], days: [],
+const blank = name => ({ name, pass: "", digits: "w", girl: false, startLevel: 1, cfg: {}, coins: 0, xp: 0, skills: {}, badges: {}, gifts: [], sessions: [], ops: [], days: [],
   totals: { right: 0, total: 0, rounds: 0, perfect: 0, bestStreak: 0, streak: 0, improved: 0 } });
 const me = () => db.profiles[db.current] || null;
 function say(kind, p, k) {
@@ -247,8 +247,9 @@ function shapeView(raw) {
   box.innerHTML = `<svg viewBox="0 0 240 136" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
   return box;
 }
+const showFr = () => !me() || me().showFr !== false;
 function questionView(q, small) {
-  if (q.ask) return h("div", { class: "ask" }, h("strong", {}, tr(q.ask)), q.shape ? shapeView(q.shape) : null, q.q.length ? math(q.q, small ? "" : "big") : null);
+  if (q.ask) return h("div", { class: "ask" }, h("strong", {}, tr(q.ask)), q.fr && showFr() ? h("span", { class: "ask-fr", lang: "fr", dir: "ltr" }, q.fr) : null, q.shape ? shapeView(q.shape) : null, q.q.length ? math(q.q, small ? "" : "big") : null);
   if (q.column && !small) return h("div", { class: "column" }, q.column.map(x => h("bdi", {}, num(x))));
   return math(questionTokens(q), (small ? "" : "big") + (q.q.length > 5 || q.q.join("").length > 11 ? " long" : ""));
 }
@@ -355,20 +356,54 @@ const topMedal = st => {
 };
 
 /* ---------- الصفحات ---------- */
+function openLoginModal(id, p) {
+  const inp = h("input", { type: "password", autocomplete: "off", placeholder: "أدخل كلمة مرور " + p.name });
+  const msg = h("p", { class: "error", role: "alert" });
+  const close = () => box.remove();
+  const form = h("form", { class: "party-box light", onsubmit: e => {
+    e.preventDefault();
+    const entered = westDigits(inp.value.trim());
+    if (entered === westDigits(String(p.pass))) {
+      db.current = id; save(); close(); go("#home");
+    } else {
+      msg.textContent = "كلمة المرور غير صحيحة."; inp.value = ""; inp.focus();
+    }
+  } },
+    h("h2", {}, "الدخول إلى حساب " + p.name),
+    h("p", { class: "muted small" }, "هذا الحساب محمي بكلمة مرور."),
+    inp, msg,
+    h("div", { class: "actions" },
+      h("button", { type: "submit", class: "primary" }, "دخول"),
+      h("button", { type: "button", onclick: close }, "إلغاء")
+    )
+  );
+  const box = h("div", { class: "party sheet", role: "dialog", "aria-modal": "true", "aria-label": "كلمة المرور" }, form);
+  main.append(box);
+  later(() => inp.focus({ preventScroll: true }), 40);
+}
 function pageStudents() {
-  const input = h("input", { id: "name", maxlength: "24", autocomplete: "off", placeholder: "مثال: أحمد" }), err = h("p", { class: "error", role: "alert" });
-  const list = Object.entries(db.profiles).map(([id, p]) => h("button", { type: "button", class: "student" + (id === db.current ? " on" : ""), onclick: () => { db.current = id; save(); go("#home"); } },
-    h("b", {}, p.name), h("small", {}, RANKS[rankOf(p.xp)][1] + " · " + num(p.coins) + " " + COIN)));
+  const input = h("input", { id: "name", maxlength: "24", autocomplete: "off", placeholder: "مثال: أحمد" });
+  const passInp = h("input", { id: "new-pass", type: "password", maxlength: "24", autocomplete: "new-password", placeholder: "4 أحرف أو أرقام على الأقل" });
+  const err = h("p", { class: "error", role: "alert" });
+  const list = Object.entries(db.profiles).map(([id, p]) => h("button", { type: "button", class: "student" + (id === db.current ? " on" : ""), onclick: () => {
+    if (p.pass && id !== db.current) openLoginModal(id, p);
+    else { db.current = id; save(); go("#home"); }
+  } },
+    h("b", {}, (p.pass ? "🔒 " : "") + p.name), h("small", {}, RANKS[rankOf(p.xp)][1] + " · " + num(p.coins) + " " + COIN)));
   return [h("h1", {}, "من سيتدرب اليوم؟"),
-    list.length ? h("div", { class: "grid" }, list) : h("p", { class: "muted" }, "أنشئ حسابك باسمك ليُحفظ سجل عملياتك وجوائزك."),
+    list.length ? h("div", { class: "grid" }, list) : h("p", { class: "muted" }, "أنشئ حسابك باسمك وكلمة مرورك ليُحفظ سجل عملياتك وجوائزك."),
     h("form", { class: "panel", onsubmit: e => {
       e.preventDefault(); const name = input.value.trim().replace(/\s+/g, " ");
+      const pass = westDigits(passInp.value.trim());
       if (!name) { err.textContent = "اكتب اسمك أولاً."; return; }
       if (Object.values(db.profiles).some(p => p.name === name)) { err.textContent = "هذا الاسم موجود. اضغط عليه أو اختر اسماً آخر."; return; }
+      if (pass.length < 4) { err.textContent = "اكتب كلمة مرور من 4 أحرف أو أرقام على الأقل لحماية حسابك."; return; }
       const id = "p" + Date.now().toString(36), f = new FormData(e.currentTarget);
-      db.profiles[id] = Object.assign(blank(name), { girl: f.get("girl") === "f", startLevel: Number(f.get("level")) }); db.current = id; save(); go("#home");
-    } }, h("label", { for: "name" }, "تلميذ جديد: الاسم أو اللقب"), input, girlGroup(false), group("مستواك عند الانطلاقة", "five", [1, 2, 3, 4, 5].map(l => choice("radio", "level", l, LEVELS[l], l === 1))), err, h("button", { class: "primary", type: "submit" }, "إنشاء الحساب")),
-    h("p", { class: "muted small" }, "تُحفظ الحسابات على هذا الجهاز فقط، دون كلمة مرور.")];
+      db.profiles[id] = Object.assign(blank(name), { pass, girl: f.get("girl") === "f", startLevel: Number(f.get("level")) }); db.current = id; save(); go("#home");
+    } }, h("label", { for: "name" }, "تلميذ جديد: الاسم أو اللقب"), input,
+      h("label", { for: "new-pass" }, "كلمة المرور (لحماية حسابك)"), passInp,
+      girlGroup(false), group("مستواك عند الانطلاقة", "five", [1, 2, 3, 4, 5].map(l => choice("radio", "level", l, LEVELS[l], l === 1))), err, h("button", { class: "primary", type: "submit" }, "إنشاء الحساب")),
+    h("p", { class: "muted small" }, "تُحفظ الحسابات وكلمات المرور على هذا الجهاز فقط، وتعمل دون إنترنت.")];
 }
 function pageHome() {
   const p = me(), r = rankOf(p.xp), next = RANKS[r + 1];
@@ -801,11 +836,34 @@ function pageMe() {
     h("div", { class: "stats panel" }, stat(num(t.right) + " / " + num(t.total), "إجابات صحيحة"), stat(t.total ? num(Math.round(t.right / t.total * 100)) + pct : "—", "الدقة"), stat(num(t.bestStreak), "أطول سلسلة")),
     h("form", { class: "panel", onsubmit: e => e.preventDefault(), onchange: e => {
         const f = new FormData(e.currentTarget);
-        p.girl = f.get("girl") === "f"; p.sound = f.get("sound") !== "off";
+        p.girl = f.get("girl") === "f"; p.sound = f.get("sound") !== "off"; p.showFr = f.get("showFr") !== "off";
         // المستوى الجديد يطبَّق على كل الصفحات
         if (e.target.name === "level") { p.startLevel = Number(f.get("level")); Object.values(p.cfg || {}).forEach(c => { c.level = p.startLevel; delete c.flash; }); if (p.freeCfg) p.freeCfg.level = p.startLevel; }
         save();
-      } }, h("h2", {}, "إعداداتي"), group("مستواي في كل الصفحات", "five", [1, 2, 3, 4, 5].map(l => choice("radio", "level", l, LEVELS[l], (p.startLevel || 1) === l))), girlGroup(p.girl), group("صوت التصفيق", "", [["on", "مسموع"], ["off", "صامت"]].map(([v, l]) => choice("radio", "sound", v, l, (v === "off") === (p.sound === false)))), digitsGroup(p, () => render())),
+      } }, h("h2", {}, "إعداداتي"), group("مستواي في كل الصفحات", "five", [1, 2, 3, 4, 5].map(l => choice("radio", "level", l, LEVELS[l], (p.startLevel || 1) === l))), girlGroup(p.girl), group("صوت التصفيق", "", [["on", "مسموع"], ["off", "صامت"]].map(([v, l]) => choice("radio", "sound", v, l, (v === "off") === (p.sound === false)))), group("الترجمة الفرنسية للتمارين اللفظية", "", [["on", "ظاهرة"], ["off", "مخفية"]].map(([v, l]) => choice("radio", "showFr", v, l, (v === "off") === (p.showFr === false)))), digitsGroup(p, () => render())),
+    (() => {
+      const curP = h("input", { type: "password", autocomplete: "current-password", placeholder: "كلمة المرور الحالية" });
+      const newP = h("input", { type: "password", autocomplete: "new-password", placeholder: "كلمة المرور الجديدة (4 أحرف أو أرقام على الأقل)" });
+      const cnfP = h("input", { type: "password", autocomplete: "new-password", placeholder: "تأكيد كلمة المرور الجديدة" });
+      const pMsg = h("p", { class: "muted", "aria-live": "polite" });
+      return h("details", { class: "panel", open: !p.pass },
+        h("summary", {}, p.pass ? "تغيير كلمة المرور" : "تعيين كلمة مرور لحسابي (موصى به)"),
+        h("form", { class: "stack", onsubmit: e => {
+          e.preventDefault();
+          if (p.pass && westDigits(curP.value.trim()) !== westDigits(String(p.pass))) {
+            pMsg.className = "error"; pMsg.textContent = "كلمة المرور الحالية غير صحيحة."; return;
+          }
+          const np = westDigits(newP.value.trim()), cp = westDigits(cnfP.value.trim());
+          if (np.length < 4) { pMsg.className = "error"; pMsg.textContent = "يجب أن تتكون كلمة المرور من 4 أحرف أو أرقام على الأقل."; return; }
+          if (np !== cp) { pMsg.className = "error"; pMsg.textContent = "كلمتا المرور غير متطابقتين."; return; }
+          p.pass = np; save();
+          curP.value = ""; newP.value = ""; cnfP.value = "";
+          pMsg.className = "ok-msg"; pMsg.textContent = "تم حفظ كلمة المرور بنجاح (تعمل دون إنترنت).";
+        } },
+          p.pass ? curP : null, newP, cnfP,
+          h("button", { type: "submit", class: "primary" }, "حفظ كلمة المرور"), pMsg)
+      );
+    })(),
     h("h2", {}, "ميدالياتي"), medals.length ? h("div", { class: "list" }, medals.map(([id, s]) => h("a", { class: "row-link", href: "#s-" + id }, h("b", {}, tr(byId(id).title)), medalDot(...topMedal(s))))) : h("p", { class: "muted" }, "أكمل جولة من 10 أسئلة بدقة " + tr("70%") + " لتنال أول ميدالية."),
     h("h2", {}, "أوسمتي"), h("div", { class: "grid badges" }, BADGES.map(b => h("div", { class: "badge-card" + (p.badges[b[0]] ? " on" : "") }, h("b", {}, tr(b[1])), h("small", {}, tr(b[2])), h("small", {}, p.badges[b[0]] ? "محصَّل" : "لم يُحصَّل بعد")))),
     h("h2", {}, "جولاتي الأخيرة"), p.sessions.length ? h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["التاريخ", "الفنية", "النتيجة", "ثانية", "المكافأة"].map(x => h("th", {}, x)))),
@@ -1004,7 +1062,7 @@ function pageAdmin() {
 
     body.push(h("section", { class: "panel" },
       h("h2", {}, "استيراد التمارين والفحص الآلي"),
-      h("p", { class: "muted" }, "يدعم اللصق المباشر من إكسل (11 عموداً) أو رفع ملف CSV. يتحقق التطبيق آلياً من «معادلة التحقق» ويكشف التكرار قبل القبول."),
+      h("p", { class: "muted" }, "يدعم اللصق المباشر من إكسل (11 عموداً + العمود 12 للترجمة الفرنسية اختيارياً) أو رفع ملف CSV. يتحقق التطبيق آلياً من «معادلة التحقق» ويكشف التكرار قبل القبول."),
       h("label", { class: "file-lbl" }, "اختر ملف CSV/TSV (اختياري): ", fileInp),
       ta,
       h("div", { class: "actions" }, h("button", { type: "button", class: "primary", onclick: runCheck }, "فحص التمارين آلياً")),
@@ -1092,6 +1150,8 @@ function pageAdmin() {
                 it.ask = newAsk.trim();
                 const newAns = prompt("تعديل الجواب الصحيح:", String(it.a));
                 if (newAns !== null && newAns.trim()) it.a = it.type === "عدد" ? Number(newAns.replace(",", ".")) : newAns.trim();
+                const newFr = prompt("الترجمة الفرنسية (اختياري):", it.fr || "");
+                if (newFr !== null) it.fr = newFr.trim();
                 saveBank(); paintList();
               }
             } }, "تعديل"),
@@ -1160,6 +1220,26 @@ function pageAdmin() {
         h("button", { type: "button", onclick: () => { adminUnlocked = false; go("#home"); } }, "قفل الإدارة")
       ),
       pinMsg
+    ));
+    const stuEntries = Object.entries(db.profiles);
+    body.push(h("section", { class: "panel" },
+      h("h2", {}, "كلمات مرور التلاميذ (عند النسيان)"),
+      h("p", { class: "muted small" }, "إذا نسي تلميذ كلمة مروره على هذا الجهاز، يمكنك تعيين كلمة مرور جديدة له أو إلغاؤها من هنا دون إنترنت."),
+      stuEntries.length ? h("div", { class: "list" }, stuEntries.map(([sid, sp]) =>
+        h("div", { class: "row-link" },
+          h("span", {}, h("b", {}, (sp.pass ? "🔒 " : "") + sp.name), h("small", {}, sp.pass ? "محمي بكلمة مرور" : "دون كلمة مرور")),
+          h("div", { class: "actions" },
+            h("button", { type: "button", onclick: () => {
+              const np = prompt("أدخل كلمة مرور جديدة للتلميذ " + sp.name + " (4 أحرف/أرقام على الأقل، أو اتركها فارغة لإلغاء الحماية):");
+              if (np === null) return;
+              const clean = westDigits(np.trim());
+              if (!clean) { sp.pass = ""; save(); render(); }
+              else if (clean.length >= 4) { sp.pass = clean; save(); render(); }
+              else alert("كلمة المرور قصيرة جداً (4 أحرف أو أرقام على الأقل).");
+            } }, "تغيير / إلغاء")
+          )
+        )
+      )) : h("p", { class: "muted" }, "لا توجد حسابات تلاميذ على هذا الجهاز بعد.")
     ));
   }
 

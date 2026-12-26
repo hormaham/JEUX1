@@ -16,7 +16,7 @@ window.OFFICIAL_BANK = {
       steps: ["نجمع الكسرين: 1/4 + 2/4", "البسط: 1 + 2 = 3 والمقام يبقى 4", "النتيجة: 3/4"],
       check: "1/4 + 2/4",
       shape: "",
-      fr: ""
+      fr: "Ahmed a mangé 1/4 d'une tarte et sa sœur en a mangé 2/4. Quelle fraction représente ce qu'ils ont mangé ensemble ?"
     },
     {
       id: "frac-b-2",
@@ -31,7 +31,7 @@ window.OFFICIAL_BANK = {
       steps: ["نوحد المقام: 2/3 = 4/6", "نجمع: 1/6 + 4/6 = 5/6"],
       check: "1/6 + 2/3",
       shape: "",
-      fr: ""
+      fr: "Un élève a bu 1/6 L de lait le matin et 2/3 L le soir. Quelle fraction irréductible représente ce qu'il a bu ?"
     },
     {
       id: "frac-b-3",
@@ -46,7 +46,7 @@ window.OFFICIAL_BANK = {
       steps: ["نحسب 4/5 من 30", "30 ÷ 5 = 6", "6 × 4 = 24 تلميذاً"],
       check: "30 * 4 / 5",
       shape: "",
-      fr: ""
+      fr: "Dans une classe de 30 élèves, 4/5 ont réussi le concours de calcul mental. Combien d'élèves ont réussi ?"
     },
     {
       id: "frac-b-4",
@@ -61,7 +61,7 @@ window.OFFICIAL_BANK = {
       steps: ["كمية الماء: 800 × 3/4 = 600 لتر", "المستهلك: 600 ÷ 3 = 200 لتر", "الباقي: 600 - 200 = 400 لتر"],
       check: "800 * (3/4) * (1 - 1/3)",
       shape: "",
-      fr: ""
+      fr: "Un agriculteur a rempli aux 3/4 un réservoir de 800 L, puis il a consommé 1/3 de l'eau qu'il contenait. Combien de litres reste-t-il ?"
     },
     {
       id: "frac-b-5",
@@ -76,7 +76,7 @@ window.OFFICIAL_BANK = {
       steps: ["بعد إنفاق 1/3 يبقى 2/3", "بعد إنفاق 1/4 الباقي يبقى 3/4 × 2/3 = 1/2", "نصف المبلغ = 600 أوقية، إذن المبلغ = 600 × 2 = 1200 أوقية"],
       check: "600 / ((1 - 1/3) * (1 - 1/4))",
       shape: "",
-      fr: ""
+      fr: "Un élève dépense 1/3 de son argent pour un livre, puis 1/4 du reste pour des cahiers. Il lui reste 600 ouguiyas. Combien avait-il au début ?"
     },
     {
       id: "geom-b-1",
@@ -91,7 +91,7 @@ window.OFFICIAL_BANK = {
       steps: ["المساحة = 12 × 12 = 144 م²"],
       check: "12 * 12",
       shape: "مربع: 12 م",
-      fr: ""
+      fr: "Une cour d'école carrée mesure 12 m de côté. Quelle est son aire en m² ?"
     },
     {
       id: "geom-b-2",
@@ -106,7 +106,7 @@ window.OFFICIAL_BANK = {
       steps: ["المساحة = 25 × 14 = 350 م²"],
       check: "25 * 14",
       shape: "مستطيل: 25 م، 14 م",
-      fr: ""
+      fr: "Un terrain rectangulaire mesure 25 m de long et 14 m de large. Quelle est son aire en m² ?"
     },
     {
       id: "geom-b-3",
@@ -121,7 +121,7 @@ window.OFFICIAL_BANK = {
       steps: ["الجداء: 8 × 6 = 48", "نقسم على 2: 48 ÷ 2 = 24 م²"],
       check: "8 * 6 / 2",
       shape: "مثلث: 8 م، 6 م",
-      fr: ""
+      fr: "Une voile triangulaire a une base de 8 m et une hauteur de 6 m. Quelle est son aire en m² ?"
     },
     {
       id: "geom-b-4",
@@ -136,7 +136,7 @@ window.OFFICIAL_BANK = {
       steps: ["مجموع القاعدتين: 30 + 20 = 50", "المساحة: (50 × 12) ÷ 2 = 300 م²"],
       check: "(30 + 20) * 12 / 2",
       shape: "شبه منحرف: 30 م، 20 م، 12 م",
-      fr: ""
+      fr: "Un champ trapézoïdal a une grande base de 30 m, une petite base de 20 m et une hauteur de 12 m. Quelle est son aire en m² ?"
     },
     {
       id: "geom-b-5",
@@ -151,7 +151,157 @@ window.OFFICIAL_BANK = {
       steps: ["مربع نصف القطر: 5 × 5 = 25", "المساحة: 25 × 3,14 = 78,5 م²"],
       check: "5 * 5 * 3.14",
       shape: "دائرة: نصف قطر 5 م",
-      fr: ""
+      fr: "Une fontaine circulaire a un rayon de 5 m. Quelle est son aire en m² (π = 3,14) ?"
+    },
+    {
+      id: "spd-b-1",
+      topic: "المسافة والسرعة والزمن",
+      level: 1,
+      type: "عدد",
+      ask: "تسير سيارة بسرعة 60 كلم/س لمدة 3 ساعات. ما المسافة التي قطعتها بالكيلومتر؟",
+      a: 180,
+      choices: [],
+      unit: "كلم",
+      hint: "المسافة = السرعة × الزمن.",
+      steps: ["المسافة = 60 × 3 = 180 كلم"],
+      check: "60 * 3",
+      shape: "",
+      fr: "Une voiture roule à 60 km/h pendant 3 heures. Quelle distance parcourt-elle en km ?"
+    },
+    {
+      id: "spd-b-2",
+      topic: "المسافة والسرعة والزمن",
+      level: 2,
+      type: "عدد",
+      ask: "قطع قطار مسافة 360 كلم في 4 ساعات. ما سرعته المتوسطة بـ كلم/س؟",
+      a: 90,
+      choices: [],
+      unit: "كلم/س",
+      hint: "السرعة = المسافة ÷ الزمن.",
+      steps: ["السرعة = 360 ÷ 4 = 90 كلم/س"],
+      check: "360 / 4",
+      shape: "",
+      fr: "Un train parcourt 360 km en 4 heures. Quelle est sa vitesse moyenne en km/h ?"
+    },
+    {
+      id: "spd-b-3",
+      topic: "المسافة والسرعة والزمن",
+      level: 3,
+      type: "عدد",
+      ask: "تسير حافلة بسرعة 80 كلم/س. كم دقيقة تستغرق لقطع مسافة 120 كلم؟",
+      a: 90,
+      choices: [],
+      unit: "د",
+      hint: "احسب الزمن بالساعات ثم اضرب في 60.",
+      steps: ["الزمن بالساعات = 120 ÷ 80 = 1,5 س", "بالدقائق = 1,5 × 60 = 90 دقيقة"],
+      check: "120 / 80 * 60",
+      shape: "",
+      fr: "Un bus roule à 80 km/h. Combien de minutes lui faut-il pour parcourir 120 km ?"
+    },
+    {
+      id: "spd-b-4",
+      topic: "المسافة والسرعة والزمن",
+      level: 4,
+      type: "عدد",
+      ask: "انطلقت سيارة على الساعة 8 س و30 د بسرعة 90 كلم/س ووصلت على الساعة 11 س. ما المسافة المقطوعة بالكيلومتر؟",
+      a: 225,
+      choices: [],
+      unit: "كلم",
+      hint: "احسب مدة السير بالساعات أولاً ثم اضربها في السرعة.",
+      steps: ["المدة = 11 س − 8 س 30 د = 2,5 س", "المسافة = 90 × 2,5 = 225 كلم"],
+      check: "90 * 2.5",
+      shape: "",
+      fr: "Une voiture part à 8 h 30 à 90 km/h et arrive à 11 h. Quelle distance a-t-elle parcourue en km ?"
+    },
+    {
+      id: "spd-b-5",
+      topic: "المسافة والسرعة والزمن",
+      level: 5,
+      type: "عدد",
+      ask: "انطلقت سيارتان في نفس الوقت من مدينتين تبعدان 450 كلم نحو بعضهما، سرعة الأولى 70 كلم/س وسرعة الثانية 80 كلم/س. بعد كم ساعة تلتقيان؟",
+      a: 3,
+      choices: [],
+      unit: "س",
+      hint: "اجمع السرعتين ثم اقسم المسافة على المجموع.",
+      steps: ["مجموع السرعتين = 70 + 80 = 150 كلم/س", "زمن اللقاء = 450 ÷ 150 = 3 ساعات"],
+      check: "450 / (70 + 80)",
+      shape: "",
+      fr: "Deux voitures partent en même temps l'une vers l'autre de deux villes distantes de 450 km, à 70 km/h et 80 km/h. Au bout de combien d'heures se rencontrent-elles ?"
+    },
+    {
+      id: "prop-b-1",
+      topic: "التناسبية",
+      level: 1,
+      type: "عدد",
+      ask: "ثمن 4 أقلام هو 200 أوقية. ما ثمن 7 أقلام من نفس النوع بالأوقية؟",
+      a: 350,
+      choices: [],
+      unit: "أوقية",
+      hint: "احسب ثمن القلم الواحد ثم اضرب في 7.",
+      steps: ["ثمن القلم = 200 ÷ 4 = 50 أوقية", "ثمن 7 أقلام = 50 × 7 = 350 أوقية"],
+      check: "200 / 4 * 7",
+      shape: "",
+      fr: "4 stylos coûtent 200 ouguiyas. Quel est le prix de 7 stylos identiques en ouguiyas ?"
+    },
+    {
+      id: "prop-b-2",
+      topic: "التناسبية",
+      level: 2,
+      type: "عدد",
+      ask: "في مدرسة 400 تلميذ، نسبة البنات 45%. كم عدد البنات في المدرسة؟",
+      a: 180,
+      choices: [],
+      unit: "تلميذة",
+      hint: "اضرب 400 في 45 ثم اقسم على 100.",
+      steps: ["عدد البنات = (400 × 45) ÷ 100 = 180"],
+      check: "400 * 45 / 100",
+      shape: "",
+      fr: "Dans une école de 400 élèves, il y a 45 % de filles. Combien y a-t-il de filles ?"
+    },
+    {
+      id: "prop-b-3",
+      topic: "التناسبية",
+      level: 3,
+      type: "عدد",
+      ask: "حقيبة ثمنها 2500 أوقية، خُفّض سعرها بنسبة 20%. ما سعرها الجديد بالأوقية؟",
+      a: 2000,
+      choices: [],
+      unit: "أوقية",
+      hint: "احسب مبلغ التخفيض (20%) ثم اطرحه من 2500.",
+      steps: ["التخفيض = 2500 × 20 ÷ 100 = 500 أوقية", "السعر الجديد = 2500 − 500 = 2000 أوقية"],
+      check: "2500 - 2500 * 20 / 100",
+      shape: "",
+      fr: "Un sac coûte 2500 ouguiyas et bénéficie d'une réduction de 20 %. Quel est son nouveau prix en ouguiyas ?"
+    },
+    {
+      id: "prop-b-4",
+      topic: "التناسبية",
+      level: 4,
+      type: "عدد",
+      ask: "تستهلك سيارة 6 لترات من الوقود لكل 100 كلم. كم لتراً تستهلك لقطع مسافة 350 كلم؟",
+      a: 21,
+      choices: [],
+      unit: "لتر",
+      hint: "استعمل الطريقة الثلاثية: (350 × 6) ÷ 100.",
+      steps: ["الاستهلاك = (350 × 6) ÷ 100 = 21 لتراً"],
+      check: "350 * 6 / 100",
+      shape: "",
+      fr: "Une voiture consomme 6 L de carburant aux 100 km. Combien de litres consomme-t-elle pour parcourir 350 km ?"
+    },
+    {
+      id: "prop-b-5",
+      topic: "التناسبية",
+      level: 5,
+      type: "عدد",
+      ask: "ارتفع سعر سلعة بنسبة 25% فأصبح 1500 أوقية. ما كان سعرها الأصلي قبل الزيادة بالأوقية؟",
+      a: 1200,
+      choices: [],
+      unit: "أوقية",
+      hint: "السعر الجديد يمثل 125% من السعر الأصلي؛ اقسم على 1,25.",
+      steps: ["1500 يمثل 125% من السعر الأصلي", "السعر الأصلي = (1500 × 100) ÷ 125 = 1200 أوقية"],
+      check: "1500 * 100 / 125",
+      shape: "",
+      fr: "Le prix d'un article augmente de 25 % et devient 1500 ouguiyas. Quel était son prix initial en ouguiyas ?"
     }
   ]
 };
