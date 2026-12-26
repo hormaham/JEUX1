@@ -1,3 +1,5 @@
+@font-face{font-family:"Noto Sans Arabic";src:url("noto-ar-regular.woff2") format("woff2");font-weight:400 500;font-style:normal;font-display:swap}
+@font-face{font-family:"Noto Sans Arabic";src:url("noto-ar-bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
 :root{--bg:#eef3f6;--surface:#fff;--ink:#132a3a;--muted:#546a79;--line:#cddae2;--accent:#0b6e75;--on-accent:#fff;--bead:#d4a000;--field:#0b6e75;--on-field:#fff;--star:#ffd84d;--flag-red:#d01c1f;--good:#1c7c45;--bad:#b4303b;
   --gold:#f2c14e;--silver:#cfd8dd;--bronze:#d9a07a;--on-medal:#2b1d05;
   --display:"Noto Sans Arabic",Tahoma,Arial,sans-serif;--body:"Noto Sans Arabic",Tahoma,Arial,sans-serif}
