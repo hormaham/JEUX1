@@ -98,6 +98,14 @@ window.__pickBankItem = function(topic, level) {
 
 function syncCustomTopics() {
   const builtInNames = new Set(["العمليات الأساسية", "خصوصيات 9 و11", "المكملات والتعويض", "الضرب والقسمة السريعة", "المربعات والضرب المتقدم", "الأعداد العشرية", "المقاييس والتحويلات", "مقاييس الزمن", "تحديات المسابقات", "الكسور", "مساحات الأشكال الهندسية", "المسافة والسرعة والزمن", "التناسبية"]);
+  const removedNames = new Set(["السرعة والزمن والمسافة"]);
+  if (Array.isArray(bank.topics)) {
+    const cleaned = bank.topics.filter(t => t && t.title && !builtInNames.has(t.title) && !removedNames.has(t.title));
+    if (cleaned.length !== bank.topics.length) {
+      bank.topics = cleaned;
+      try { localStorage.setItem(BANK_KEY, JSON.stringify(bank)); } catch (e) {}
+    }
+  }
   const names = new Set((bank.topics || []).map(t => t.title));
   bank.items.forEach(it => { if (it.topic && !builtInNames.has(it.topic)) names.add(it.topic); });
   names.forEach(title => {
@@ -1209,6 +1217,27 @@ function pageAdmin() {
       } }, "إنشاء الصفحة"),
       msg
     ));
+    const customTopics = (bank.topics || []).filter(t => t && t.title);
+    if (customTopics.length) {
+      body.push(h("section", { class: "panel" },
+        h("h2", {}, "الصفحات المضافة حالياً"),
+        h("div", { class: "list" }, customTopics.map(t => {
+          const cnt = bank.items.filter(i => i.topic === t.title).length;
+          return h("div", { class: "row-link" },
+            h("span", {}, h("b", {}, (t.mark ? t.mark + " " : "") + t.title), h("small", {}, num(cnt) + " تمرين")),
+            h("button", { type: "button", class: "danger", onclick: () => {
+              if (!confirm("حذف صفحة «" + t.title + "»؟" + (cnt ? " (سيُحذف معها " + cnt + " تمريناً)" : ""))) return;
+              bank.topics = (bank.topics || []).filter(x => x.title !== t.title);
+              bank.items = bank.items.filter(i => i.topic !== t.title);
+              const cid = "custom-" + encodeURIComponent(t.title).replace(/%/g, "").slice(0, 24);
+              const ci = CATS.findIndex(c => c.id === cid);
+              if (ci !== -1) CATS.splice(ci, 1);
+              saveBank(); render();
+            } }, "حذف")
+          );
+        }))
+      ));
+    }
   } else {
     const newPin = h("input", { type: "password", inputmode: "numeric", placeholder: "رمز سري جديد (4 أرقام)" });
     const pinMsg = h("p", { class: "ok-msg" });
