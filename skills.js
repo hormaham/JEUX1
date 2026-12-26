@@ -1144,4 +1144,36 @@ K("prop-prob", "prop", "التناسبية: مسائل لفظية ومقياس �
     });
   });
 
+
+/* ---------- تمارين المسابقة الرسمية (2006–2025) المدمجة في المحاور الأساسية ---------- */
+K("meas-exam", "measures", "المقاييس والتحويلات: تمارين المسابقة (2006–2025)", 3, 24,
+  "تمارين حقيقية مصححة ومدققة من مسابقة دخول السنة الأولى إعدادية (2006–2025) باللغتين العربية والفرنسية.",
+  L => {
+    if (typeof window !== "undefined" && window.__pickBankItem) {
+      const b = window.__pickBankItem("المقاييس والتحويلات", L);
+      if (b) return b;
+    }
+    return conv(LEN[0], LEN[3], L);
+  }, { table: "length" });
+
+K("time-exam", "time", "مقاييس الزمن: تمارين المسابقة (2006–2025)", 3, 28,
+  "تمارين حقيقية مصححة ومدققة على الأعداد الستينية والمدد من مسابقة دخول الإعدادية (2006–2025).",
+  L => {
+    if (typeof window !== "undefined" && window.__pickBankItem) {
+      const b = window.__pickBankItem("مقاييس الزمن", L);
+      if (b) return b;
+    }
+    return Q([], 10, [S("600 ÷ 60 = 10 د")], { ask: "حوّل 600 ثا إلى دقائق", unit: "د" });
+  }, { table: "time" });
+
+K("dec-exam", "dec", "الأعداد العشرية والعمليات: تمارين المسابقة (2006–2025)", 3, 24,
+  "عمليات الوضع والإنجاز ومسائل البيع والشراء والأجور من امتحانات مسابقة دخول الإعدادية (2006–2025).",
+  L => {
+    if (typeof window !== "undefined" && window.__pickBankItem) {
+      const b = window.__pickBankItem("الأعداد العشرية", L);
+      if (b) return b;
+    }
+    return Q([2.5, "+", 3.5], 6, [S("2.5 + 3.5 = 6")]);
+  });
+
 if (typeof module !== "undefined") module.exports = { CATS, SKILLS, DAYS, FLASH, FLASH_OPTIONS, TABLES };

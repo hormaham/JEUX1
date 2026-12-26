@@ -18,7 +18,22 @@ function loadBank() {
     const raw = localStorage.getItem(BANK_KEY);
     if (raw) {
       const local = JSON.parse(raw);
-      if (local && Array.isArray(local.items)) return local;
+      if (local && Array.isArray(local.items)) {
+        if ((off.version || 1) > (local.version || 1)) {
+          local.topics = local.topics || [];
+          (off.topics || []).forEach(t => {
+            if (!local.topics.some(x => x.title === t.title)) local.topics.push(t);
+          });
+          const seen = new Set(local.items.map(it => it.topic + "|" + String(it.ask || "").trim()));
+          (off.items || []).forEach(it => {
+            const k = it.topic + "|" + String(it.ask || "").trim();
+            if (!seen.has(k)) { local.items.push(it); seen.add(k); }
+          });
+          local.version = off.version;
+          try { localStorage.setItem(BANK_KEY, JSON.stringify(local)); } catch (e) {}
+        }
+        return local;
+      }
     }
   } catch (e) {}
   return JSON.parse(JSON.stringify(off));
@@ -82,7 +97,7 @@ window.__pickBankItem = function(topic, level) {
 };
 
 function syncCustomTopics() {
-  const builtInNames = new Set(["الكسور", "مساحات الأشكال الهندسية", "المسافة والسرعة والزمن", "التناسبية"]);
+  const builtInNames = new Set(["العمليات الأساسية", "خصوصيات 9 و11", "المكملات والتعويض", "الضرب والقسمة السريعة", "المربعات والضرب المتقدم", "الأعداد العشرية", "المقاييس والتحويلات", "مقاييس الزمن", "تحديات المسابقات", "الكسور", "مساحات الأشكال الهندسية", "المسافة والسرعة والزمن", "التناسبية"]);
   const names = new Set((bank.topics || []).map(t => t.title));
   bank.items.forEach(it => { if (it.topic && !builtInNames.has(it.topic)) names.add(it.topic); });
   names.forEach(title => {
