@@ -1,6 +1,6 @@
 // يعمل التطبيق فوراً دون إنترنت ومع الإنترنت الضعيف (Cache-First / Stale-While-Revalidate)
 // يفتح التطبيق من الذاكرة المحلية في أجزاء من الثانية، ويحدّث الملفات في الخلفية عند توفر الشبكة.
-const CACHE = "hisab-v15";
+const CACHE = "hisab-v17";
 const FILES = [
   "./", "index.html", "style.css", "skills.js", "bank.js", "app.js",
   "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png",

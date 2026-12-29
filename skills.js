@@ -800,50 +800,196 @@ K("frac-prob", "frac", "الكسور: مسائل لفظية", 3, 25,
   });
 
 
-/* ---------- مساحات الأشكال الهندسية (مولّد برمجي + رسم تلقائي + بنك المسائل) ---------- */
-CATS.push({ id: "geom", title: "مساحات الأشكال الهندسية", desc: "المربع والمستطيل والمثلث والمعين وشبه المنحرف والقرص", mark: "△□" });
+/* ---------- محيطات ومساحات الأشكال الهندسية (مولّد برمجي شامل للمحيط والمساحة + وحدات مختلفة + فواصل + مركّبة) ---------- */
+CATS.push({ id: "geom", title: "محيطات ومساحات الأشكال الهندسية", desc: "محيط ومساحة المربع والمستطيل والمثلث والمعين وشبه المنحرف والدائرة", mark: "△□" });
 
-// 1. المربع والمستطيل
-K("geom-rect", "geom", "مساحة المربع والمستطيل", 1, 14,
-  "مساحة المربع = الضلع × الضلع. ومساحة المستطيل = الطول × العرض.",
+// 1. محيط ومساحة المربع والمستطيل (بما فيها الفواصل، الوحدات المختلفة، والتمارين المركّبة في المستويات الصعبة)
+K("geom-rect", "geom", "محيط ومساحة المربع والمستطيل", 1, 16,
+  "المربع: المحيط = الضلع × 4، والمساحة = الضلع × الضلع. المستطيل: المحيط = (الطول + العرض) × 2، والمساحة = الطول × العرض. انتبه لتوحيد الوحدات قبل الحساب!",
   L => {
+    const isPerim = R(0, 1) === 1;
+    // المستويات الصعبة (3، 4، 5): تمارين بوحدات مختلفة أو فواصل أو مركّبة الخطوات
+    if (L >= 3) {
+      const mode = R(1, 3); // 1: وحدات مختلفة، 2: مركّب الخطوات، 3: أعداد عشرية بفواصل
+      if (mode === 1) {
+        // وحدات مختلفة (مثال: طول 5 م وعرض 20 سم أو 40 دسم)
+        const pairU = P([
+          { big: "م", small: "سم", f: 100, a: R(2, L === 3 ? 6 : 12), b: P([20, 40, 50, 80, 150, 250]) },
+          { big: "م", small: "دسم", f: 10, a: R(3, L === 3 ? 9 : 18), b: P([5, 15, 20, 25, 30, 40]) },
+          { big: "دسم", small: "سم", f: 10, a: R(4, L === 3 ? 12 : 20), b: P([10, 20, 25, 30, 50]) }
+        ]);
+        const aBig = pairU.a, bSmall = pairU.b;
+        const bInBig = D(bSmall / pairU.f);
+        const aInSmall = aBig * pairU.f;
+        const askBig = L >= 4 ? R(0, 1) === 1 : false; // في م3 غالباً بالوحدة الصغرى لتجنب الفواصل الكثيرة، وفي م4-5 بكلتيهما
+        if (isPerim) {
+          const uTgt = askBig ? pairU.big : pairU.small;
+          const ans = askBig ? D((aBig + bInBig) * 2) : (aInSmall + bSmall) * 2;
+          const steps = askBig
+            ? [
+                S("نحوّل " + bSmall + " " + pairU.small + " إلى " + pairU.big, bSmall, "÷", pairU.f, "=", bInBig),
+                S("نصف المحيط", aBig, "+", bInBig, "=", D(aBig + bInBig)),
+                S("المحيط بوحدة " + uTgt, D(aBig + bInBig), "×", 2, "=", ans)
+              ]
+            : [
+                S("نحوّل " + aBig + " " + pairU.big + " إلى " + pairU.small, aBig, "×", pairU.f, "=", aInSmall),
+                S("نصف المحيط", aInSmall, "+", bSmall, "=", aInSmall + bSmall),
+                S("المحيط بوحدة " + uTgt, aInSmall + bSmall, "×", 2, "=", ans)
+              ];
+          return Q([], ans, steps, {
+            ask: "مستطيل طوله " + aBig + " " + pairU.big + " وعرضه " + bSmall + " " + pairU.small + ". احسب محيطه بوحدة " + uTgt + ":",
+            fr: "Un rectangle mesure " + aBig + " " + (pairU.big === "م" ? "m" : "dm") + " de long et " + bSmall + " " + (pairU.small === "سم" ? "cm" : "dm") + " de large. Calcule son périmètre en " + (uTgt === "م" ? "m" : uTgt === "دسم" ? "dm" : "cm") + " :",
+            unit: uTgt,
+            hint: "وحّد الوحدتين إلى " + uTgt + " أولاً، ثم احسب (الطول + العرض) × 2.",
+            shape: { kind: "rect", a: aBig, b: bSmall, u1: pairU.big, u2: pairU.small }
+          });
+        } else {
+          const uTgt = askBig ? pairU.big + "²" : pairU.small + "²";
+          const ans = askBig ? D(aBig * bInBig) : aInSmall * bSmall;
+          const steps = askBig
+            ? [
+                S("نحوّل " + bSmall + " " + pairU.small + " إلى " + pairU.big, bSmall, "÷", pairU.f, "=", bInBig),
+                S("المساحة بوحدة " + uTgt, aBig, "×", bInBig, "=", ans)
+              ]
+            : [
+                S("نحوّل " + aBig + " " + pairU.big + " إلى " + pairU.small, aBig, "×", pairU.f, "=", aInSmall),
+                S("المساحة بوحدة " + uTgt, aInSmall, "×", bSmall, "=", ans)
+              ];
+          return Q([], ans, steps, {
+            ask: "مستطيل طوله " + aBig + " " + pairU.big + " وعرضه " + bSmall + " " + pairU.small + ". احسب مساحته بوحدة " + uTgt + ":",
+            fr: "Un rectangle mesure " + aBig + " " + (pairU.big === "م" ? "m" : "dm") + " sur " + bSmall + " " + (pairU.small === "سم" ? "cm" : "dm") + ". Calcule son aire en " + (uTgt === "م²" ? "m²" : uTgt === "دسم²" ? "dm²" : "cm²") + " :",
+            unit: uTgt,
+            hint: "حوّل البعدين إلى نفس الوحدة (" + (askBig ? pairU.big : pairU.small) + ") ثم اضرب الطول في العرض.",
+            shape: { kind: "rect", a: aBig, b: bSmall, u1: pairU.big, u2: pairU.small }
+          });
+        }
+      } else if (mode === 2) {
+        // تمارين مركّبة الخطوات: من المحيط إلى المساحة
+        if (R(0, 1) === 1) {
+          const c = R(L === 3 ? 6 : 12, L === 3 ? 18 : 35), per = c * 4, area = c * c;
+          return Q([], area, [
+            S("ضلع المربع = المحيط ÷ 4", per, "÷", 4, "=", c),
+            S("مساحة المربع = الضلع × الضلع", c, "×", c, "=", area)
+          ], {
+            ask: "مربع محيطه " + per + " م. احسب مساحته بوحدة م²:",
+            fr: "Un carré a un périmètre de " + per + " m. Calcule son aire en m² :",
+            unit: "م²",
+            hint: "اقسم المحيط على 4 لإيجاد طول الضلع، ثم اضرب الضلع في نفسه."
+          });
+        } else {
+          const b = R(L === 3 ? 5 : 10, L === 3 ? 15 : 25), a = b * 2, per = (a + b) * 2, area = a * b;
+          return Q([], area, [
+            S("نصف المحيط = المحيط ÷ 2", per, "÷", 2, "=", a + b),
+            S("العرض (بما أن الطول ضعف العرض)", a + b, "÷", 3, "=", b),
+            S("الطول = العرض × 2", b, "×", 2, "=", a),
+            S("المساحة = الطول × العرض", a, "×", b, "=", area)
+          ], {
+            ask: "مستطيل محيطه " + per + " م وطوله ضعف عرضه. احسب مساحته بوحدة م²:",
+            fr: "Un rectangle a un périmètre de " + per + " m et sa longueur est le double de sa largeur. Calcule son aire en m² :",
+            unit: "م²",
+            hint: "احسب نصف المحيط ثم اقسمه على 3 لإيجاد العرض، ومنه الطول ثم المساحة."
+          });
+        }
+      } else {
+        // أعداد عشرية بفواصل
+        const u = P(["م", "سم", "دسم"]);
+        const a = D(R(25, L === 3 ? 85 : 145) / 10);
+        const b = D(R(12, Math.max(15, Math.floor(a * 10) - 5)) / 10);
+        if (isPerim) {
+          const half = D(a + b), ans = D(half * 2);
+          return Q([], ans, [
+            S("نصف المحيط = الطول + العرض", a, "+", b, "=", half),
+            S("المحيط = نصف المحيط × 2", half, "×", 2, "=", ans)
+          ], {
+            ask: "احسب محيط هذا المستطيل بوحدة " + u + ":",
+            fr: "Calcule le périmètre de ce rectangle en " + (u === "م" ? "m" : u === "سم" ? "cm" : "dm") + " :",
+            unit: u,
+            hint: "اجمع الطول والعرض بدقة ثم اضرب في 2.",
+            shape: { kind: "rect", a, b, u }
+          });
+        } else {
+          const ans = D(a * b);
+          return Q([], ans, [
+            S("مساحة المستطيل = الطول × العرض"),
+            S("نحسب", a, "×", b, "=", ans)
+          ], {
+            ask: "احسب مساحة هذا المستطيل بوحدة " + u + "²:",
+            fr: "Calcule l'aire de ce rectangle en " + (u === "م" ? "m²" : u === "سم" ? "cm²" : "dm²") + " :",
+            unit: u + "²",
+            hint: "اضرب الطول في العرض مع مراعاة موضع الفاصلة.",
+            shape: { kind: "rect", a, b, u }
+          });
+        }
+      }
+    }
+
+    // المستويان 1 و 2: مربع ومستطيل (محيط ومساحة)
     const isSq = R(0, 1) === 1;
     const u = P(["سم", "م", "دسم"]);
     if (isSq) {
-      const c = L <= 2 ? R(2, L === 1 ? 10 : 20) : L === 3 ? R(11, 35) : D(R(15, 95) / 10);
-      const ans = D(c * c);
-      return Q([], ans, [
-        S("مساحة المربع = الضلع × الضلع"),
-        S("نحسب", c, "×", c, "=", ans)
-      ], {
+      const c = R(2, L === 1 ? 10 : 20);
+      if (isPerim) {
+        const ans = c * 4;
+        return Q([], ans, [S("محيط المربع = الضلع × 4"), S("نحسب", c, "×", 4, "=", ans)], {
+          ask: "احسب محيط هذا المربع بوحدة " + u + ":",
+          fr: "Calcule le périmètre de ce carré en " + (u === "م" ? "m" : u === "سم" ? "cm" : "dm") + " :",
+          unit: u, hint: "اضرب طول الضلع في 4.", shape: { kind: "square", a: c, u }
+        });
+      }
+      const ans = c * c;
+      return Q([], ans, [S("مساحة المربع = الضلع × الضلع"), S("نحسب", c, "×", c, "=", ans)], {
         ask: "احسب مساحة هذا المربع بوحدة " + u + "²:",
-        unit: u + "²",
-        hint: "اضرب طول الضلع في نفسه.",
-        shape: { kind: "square", a: c, u }
+        fr: "Calcule l'aire de ce carré en " + (u === "م" ? "m²" : u === "سم" ? "cm²" : "dm²") + " :",
+        unit: u + "²", hint: "اضرب طول الضلع في نفسه.", shape: { kind: "square", a: c, u }
       });
     } else {
-      const a = L <= 2 ? R(4, L === 1 ? 12 : 25) : L === 3 ? R(12, 40) : D(R(25, 125) / 10);
-      const b = L <= 2 ? R(2, Math.max(3, Math.floor(a) - 1)) : L === 3 ? R(6, 20) : D(R(12, Math.max(15, Math.floor(a * 10) - 5)) / 10);
-      const ans = D(a * b);
-      return Q([], ans, [
-        S("مساحة المستطيل = الطول × العرض"),
-        S("نحسب", a, "×", b, "=", ans)
-      ], {
+      const a = R(4, L === 1 ? 12 : 25), b = R(2, a - 1);
+      if (isPerim) {
+        const ans = (a + b) * 2;
+        return Q([], ans, [S("نصف المحيط", a, "+", b, "=", a + b), S("المحيط = نصف المحيط × 2", a + b, "×", 2, "=", ans)], {
+          ask: "احسب محيط هذا المستطيل بوحدة " + u + ":",
+          fr: "Calcule le périmètre de ce rectangle en " + (u === "م" ? "m" : u === "سم" ? "cm" : "dm") + " :",
+          unit: u, hint: "اجمع الطول والعرض ثم اضرب الناتج في 2.", shape: { kind: "rect", a, b, u }
+        });
+      }
+      const ans = a * b;
+      return Q([], ans, [S("مساحة المستطيل = الطول × العرض"), S("نحسب", a, "×", b, "=", ans)], {
         ask: "احسب مساحة هذا المستطيل بوحدة " + u + "²:",
-        unit: u + "²",
-        hint: "اضرب الطول في العرض.",
-        shape: { kind: "rect", a, b, u }
+        fr: "Calcule l'aire de ce rectangle en " + (u === "م" ? "m²" : u === "سم" ? "cm²" : "dm²") + " :",
+        unit: u + "²", hint: "اضرب الطول في العرض.", shape: { kind: "rect", a, b, u }
       });
     }
   });
 
-// 2. المثلث ومتوازي الأضلاع
-K("geom-tri", "geom", "مساحة المثلث ومتوازي الأضلاع", 2, 18,
-  "مساحة المثلث = (القاعدة × الارتفاع) ÷ 2. ومساحة متوازي الأضلاع = القاعدة × الارتفاع.",
+// 2. محيط ومساحة المثلث ومتوازي الأضلاع
+K("geom-tri", "geom", "محيط ومساحة المثلث ومتوازي الأضلاع", 2, 18,
+  "محيط المثلث = مجموع أضلاعه الثلاثة، ومساحته = (القاعدة × الارتفاع) ÷ 2. محيط متوازي الأضلاع = (الضلع الأول + الضلع الثاني) × 2، ومساحته = القاعدة × الارتفاع.",
   L => {
     const isTri = R(0, 1) === 1;
+    const isPerim = R(0, 1) === 1;
     const u = P(["سم", "م", "دسم"]);
     if (isTri) {
+      if (isPerim) {
+        if (R(0, 1) === 1) {
+          const c = L <= 2 ? R(3, L === 1 ? 12 : 25) : D(R(25, 125) / 10);
+          const ans = D(c * 3);
+          return Q([], ans, [S("محيط المثلث متساوي الأضلاع = الضلع × 3"), S("نحسب", c, "×", 3, "=", ans)], {
+            ask: "مثلث متساوي الأضلاع طول ضلعه " + fmt(c) + " " + u + ". احسب محيطه بوحدة " + u + ":",
+            fr: "Un triangle équilatéral a un côté de " + fmt(c) + " " + (u === "م" ? "m" : u === "سم" ? "cm" : "dm") + ". Calcule son périmètre :",
+            unit: u, hint: "اضرب طول الضلع في 3."
+          });
+        } else {
+          const a = L <= 2 ? R(4, 18) : D(R(35, 115) / 10);
+          const b = L <= 2 ? R(4, 18) : D(R(35, 115) / 10);
+          const c = L <= 2 ? R(Math.abs(a - b) + 2, a + b - 2) : D(R(35, 115) / 10);
+          const ans = D(a + b + c);
+          return Q([], ans, [S("محيط المثلث = مجموع أضلاعه الثلاثة"), S("نحسب", a, "+", b, "+", c, "=", ans)], {
+            ask: "مثلث أطوال أضلاعه " + fmt(a) + " " + u + " و" + fmt(b) + " " + u + " و" + fmt(c) + " " + u + ". احسب محيطه بوحدة " + u + ":",
+            fr: "Un triangle a pour côtés " + fmt(a) + ", " + fmt(b) + " et " + fmt(c) + " " + (u === "م" ? "m" : u === "سم" ? "cm" : "dm") + ". Calcule son périmètre :",
+            unit: u, hint: "اجمع أطوال الأضلاع الثلاثة."
+          });
+        }
+      }
       let b = L <= 2 ? 2 * R(2, L === 1 ? 8 : 15) : L === 3 ? R(7, 24) : D(R(24, 96) / 10);
       let h = L <= 2 ? R(2, L === 1 ? 9 : 16) : L === 3 ? 2 * R(3, 14) : 2 * R(2, 12);
       const ans = D(b * h / 2);
@@ -853,11 +999,20 @@ K("geom-tri", "geom", "مساحة المثلث ومتوازي الأضلاع", 2
         S("نقسم على 2", D(b * h), "÷", 2, "=", ans)
       ], {
         ask: "احسب مساحة هذا المثلث بوحدة " + u + "²:",
-        unit: u + "²",
-        hint: "اضرب القاعدة في الارتفاع ثم اقسم الناتج على 2.",
-        shape: { kind: "tri", b, h, u }
+        fr: "Calcule l'aire de ce triangle en " + (u === "م" ? "m²" : u === "سم" ? "cm²" : "dm²") + " :",
+        unit: u + "²", hint: "اضرب القاعدة في الارتفاع ثم اقسم الناتج على 2.", shape: { kind: "tri", b, h, u }
       });
     } else {
+      if (isPerim) {
+        const a = L <= 2 ? R(5, 20) : D(R(35, 125) / 10);
+        const b = L <= 2 ? R(3, a - 1) : D(R(20, Math.floor(a * 10) - 5) / 10);
+        const ans = D((a + b) * 2);
+        return Q([], ans, [S("محيط متوازي الأضلاع = (الضلع الأول + الضلع الثاني) × 2"), S("نحسب", "(", a, "+", b, ")", "×", 2, "=", ans)], {
+          ask: "متوازي أضلاع طولا ضلعيه المتجاورين " + fmt(a) + " " + u + " و" + fmt(b) + " " + u + ". احسب محيطه بوحدة " + u + ":",
+          fr: "Un parallélogramme a deux côtés consécutifs de " + fmt(a) + " et " + fmt(b) + " " + (u === "م" ? "m" : u === "سم" ? "cm" : "dm") + ". Calcule son périmètre :",
+          unit: u, hint: "اجمع الضلعين المتجاورين ثم اضرب في 2."
+        });
+      }
       const b = L <= 2 ? R(4, L === 1 ? 12 : 22) : L === 3 ? R(10, 35) : D(R(25, 115) / 10);
       const h = L <= 2 ? R(2, L === 1 ? 9 : 15) : L === 3 ? R(6, 20) : R(3, 14);
       const ans = D(b * h);
@@ -866,20 +1021,29 @@ K("geom-tri", "geom", "مساحة المثلث ومتوازي الأضلاع", 2
         S("نحسب", b, "×", h, "=", ans)
       ], {
         ask: "احسب مساحة متوازي الأضلاع بوحدة " + u + "²:",
-        unit: u + "²",
-        hint: "اضرب طول القاعدة في الارتفاع الموافق لها.",
-        shape: { kind: "para", b, h, u }
+        fr: "Calcule l'aire de ce parallélogramme en " + (u === "م" ? "m²" : u === "سم" ? "cm²" : "dm²") + " :",
+        unit: u + "²", hint: "اضرب طول القاعدة في الارتفاع الموافق لها.", shape: { kind: "para", b, h, u }
       });
     }
   });
 
-// 3. المعين وشبه المنحرف
-K("geom-trap", "geom", "مساحة المعين وشبه المنحرف", 3, 22,
-  "مساحة المعين = (القطر الكبير × القطر الصغير) ÷ 2. ومساحة شبه المنحرف = ((القاعدة الكبرى + القاعدة الصغرى) × الارتفاع) ÷ 2.",
+// 3. محيط ومساحة المعين وشبه المنحرف
+K("geom-trap", "geom", "محيط ومساحة المعين وشبه المنحرف", 3, 22,
+  "محيط المعين = الضلع × 4، ومساحته = (القطر الكبير × القطر الصغير) ÷ 2. محيط شبه المنحرف = مجموع أضلاعه الأربعة، ومساحته = ((القاعدة الكبرى + الصغرى) × الارتفاع) ÷ 2.",
   L => {
     const isRhom = R(0, 1) === 1;
+    const isPerim = R(0, 1) === 1;
     const u = P(["سم", "م"]);
     if (isRhom) {
+      if (isPerim) {
+        const c = L <= 2 ? R(4, 25) : D(R(25, 145) / 10);
+        const ans = D(c * 4);
+        return Q([], ans, [S("محيط المعين = الضلع × 4"), S("نحسب", c, "×", 4, "=", ans)], {
+          ask: "معين طول ضلعه " + fmt(c) + " " + u + ". احسب محيطه بوحدة " + u + ":",
+          fr: "Un losange a un côté de " + fmt(c) + " " + (u === "م" ? "m" : "cm") + ". Calcule son périmètre :",
+          unit: u, hint: "أضلاع المعين الأربعة متساوية؛ اضرب الضلع في 4."
+        });
+      }
       const d1 = 2 * R(L === 1 ? 3 : 4, L <= 2 ? 12 : 22);
       const d2 = R(2, Math.max(3, d1 - 2));
       const ans = D(d1 * d2 / 2);
@@ -889,11 +1053,22 @@ K("geom-trap", "geom", "مساحة المعين وشبه المنحرف", 3, 22,
         S("نقسم على 2", d1 * d2, "÷", 2, "=", ans)
       ], {
         ask: "احسب مساحة هذا المعين بوحدة " + u + "²:",
-        unit: u + "²",
-        hint: "اضرب القطرين في بعضهما ثم اقسم على 2.",
-        shape: { kind: "rhombus", d1, d2, u }
+        fr: "Calcule l'aire de ce losange en " + (u === "م" ? "m²" : "cm²") + " :",
+        unit: u + "²", hint: "اضرب القطرين في بعضهما ثم اقسم على 2.", shape: { kind: "rhombus", d1, d2, u }
       });
     } else {
+      if (isPerim) {
+        const B = L <= 2 ? R(10, 24) : D(R(85, 185) / 10);
+        const b = L <= 2 ? R(4, B - 3) : D(R(35, Math.floor(B * 10) - 20) / 10);
+        const s1 = L <= 2 ? R(4, 14) : D(R(30, 95) / 10);
+        const s2 = L <= 2 ? R(4, 14) : D(R(30, 95) / 10);
+        const ans = D(B + b + s1 + s2);
+        return Q([], ans, [S("محيط شبه المنحرف = مجموع أضلاعه الأربعة"), S("نحسب", B, "+", b, "+", s1, "+", s2, "=", ans)], {
+          ask: "شبه منحرف أطوال أضلاعه " + fmt(B) + " " + u + " و" + fmt(b) + " " + u + " و" + fmt(s1) + " " + u + " و" + fmt(s2) + " " + u + ". احسب محيطه بوحدة " + u + ":",
+          fr: "Un trapèze a pour côtés " + fmt(B) + ", " + fmt(b) + ", " + fmt(s1) + " et " + fmt(s2) + " " + (u === "م" ? "m" : "cm") + ". Calcule son périmètre :",
+          unit: u, hint: "اجمع أطوال الأضلاع الأربعة."
+        });
+      }
       const B = R(L === 1 ? 6 : 8, L <= 2 ? 16 : 30);
       const b = R(2, B - 2);
       const h = (B + b) % 2 === 0 ? R(3, L <= 2 ? 10 : 16) : 2 * R(2, L <= 2 ? 6 : 10);
@@ -903,38 +1078,52 @@ K("geom-trap", "geom", "مساحة المعين وشبه المنحرف", 3, 22,
         S("نضرب في الارتفاع ثم نقسم على 2", "(", B + b, "×", h, ")", "÷", 2, "=", ans)
       ], {
         ask: "احسب مساحة شبه المنحرف بوحدة " + u + "²:",
-        unit: u + "²",
-        hint: "اجمع القاعدتين، اضرب في الارتفاع، ثم اقسم على 2.",
-        shape: { kind: "trap", B, b, h, u }
+        fr: "Calcule l'aire de ce trapèze en " + (u === "م" ? "m²" : "cm²") + " :",
+        unit: u + "²", hint: "اجمع القاعدتين، اضرب في الارتفاع، ثم اقسم على 2.", shape: { kind: "trap", B, b, h, u }
       });
     }
   });
 
-// 4. مساحة القرص ومحيط الدائرة
-K("geom-circ", "geom", "مساحة القرص (π = 3,14)", 3, 24,
-  "مساحة القرص = نصف القطر × نصف القطر × 3,14. إذا أُعطي القطر فاقسمه على 2 أولاً لإيجاد نصف القطر.",
+// 4. محيط الدائرة ومساحة القرص (π = 3,14)
+K("geom-circ", "geom", "محيط الدائرة ومساحة القرص (π = 3,14)", 3, 24,
+  "محيط الدائرة = القطر × 3,14 (أو نصف القطر × 2 × 3,14). ومساحة القرص = نصف القطر × نصف القطر × 3,14.",
   L => {
     const u = P(["سم", "م"]);
+    const isPerim = R(0, 1) === 1;
     const giveDiam = L >= 3 && R(0, 1) === 1;
     const r = at(L, [P([1, 2, 3, 5, 10]), P([2, 4, 5, 6, 10]), P([3, 5, 7, 8, 10]), P([4, 6, 9, 10, 12]), P([5, 10, 15, 20])]);
+    if (isPerim) {
+      const diam = r * 2, ans = D(diam * 3.14);
+      const steps = giveDiam
+        ? [S("محيط الدائرة = القطر × 3,14"), S("نحسب", diam, "×", 3.14, "=", ans)]
+        : [S("القطر = نصف القطر × 2", r, "×", 2, "=", diam), S("المحيط = القطر × 3,14", diam, "×", 3.14, "=", ans)];
+      return Q([], ans, steps, {
+        ask: "احسب محيط هذه الدائرة بوحدة " + u + " (نأخذ π = 3,14):",
+        fr: "Calcule le périmètre de ce cercle en " + (u === "م" ? "m" : "cm") + " (π = 3,14) :",
+        unit: u,
+        hint: giveDiam ? "اضرب القطر في 3,14." : "اضرب نصف القطر في 2 ثم في 3,14.",
+        shape: { kind: "circle", r, diam: giveDiam, u }
+      });
+    }
     const ans = D(r * r * 3.14);
     const steps = giveDiam
       ? [S("نصف القطر = القطر ÷ 2", r * 2, "÷", 2, "=", r), S("مربع نصف القطر", r, "×", r, "=", r * r), S("المساحة = " + (r * r) + " × 3,14", r * r, "×", 3.14, "=", ans)]
       : [S("مربع نصف القطر", r, "×", r, "=", r * r), S("نضرب في 3,14", r * r, "×", 3.14, "=", ans)];
     return Q([], ans, steps, {
       ask: "احسب مساحة هذا القرص بوحدة " + u + "² (نأخذ π = 3,14):",
+      fr: "Calcule l'aire de ce disque en " + (u === "م" ? "m²" : "cm²") + " (π = 3,14) :",
       unit: u + "²",
       hint: giveDiam ? "اقسم القطر على 2 أولاً للحصول على نصف القطر، ثم اضرب (نق × نق × 3,14)." : "مساحة القرص = نصف القطر × نصف القطر × 3,14.",
       shape: { kind: "circle", r, diam: giveDiam, u }
     });
   });
 
-// 5. مسائل لفظية في المساحات (هجينة: من بنك الإدارة أولاً، ثم مولّد احتياطي)
-K("geom-prob", "geom", "المساحات: مسائل لفظية", 3, 28,
-  "اقرأ المسألة، لاحظ الشكل وأبعاده، طبّق قانون المساحة المناسب، وانتبه إلى الوحدة المطلوبة.",
+// 5. مسائل لفظية في المحيطات والمساحات (هجينة: من بنك الإدارة أولاً، ثم مولّد احتياطي)
+K("geom-prob", "geom", "المحيطات والمساحات: مسائل لفظية", 3, 28,
+  "اقرأ المسألة، لاحظ الشكل وأبعاده، وحّد الوحدات إن اختلفت، ثم طبّق قانون المحيط أو المساحة المناسب.",
   L => {
     if (typeof window !== "undefined" && window.__pickBankItem) {
-      const b = window.__pickBankItem("مساحات الأشكال الهندسية", L);
+      const b = window.__pickBankItem("مساحات الأشكال الهندسية", L) || window.__pickBankItem("محيطات ومساحات الأشكال الهندسية", L);
       if (b) return b;
     }
     const a = R(10, 15 + L * 8), b = R(6, a - 2), ans = a * b;
@@ -944,9 +1133,7 @@ K("geom-prob", "geom", "المساحات: مسائل لفظية", 3, 28,
     ], {
       ask: "حديقة مستطيلة طولها " + a + " م وعرضها " + b + " م. ما مساحتها بالمتر المربع؟",
       fr: "Un jardin rectangulaire mesure " + a + " m de long et " + b + " m de large. Quelle est son aire en m² ?",
-      unit: "م²",
-      hint: "اضرب الطول في العرض.",
-      shape: { kind: "rect", a, b, u: "م" }
+      unit: "م²", hint: "اضرب الطول في العرض.", shape: { kind: "rect", a, b, u: "م" }
     });
   });
 

@@ -7,10 +7,44 @@ const KEY = "hisab-app-v2";
 const BANK_KEY = "hisab-bank-v1";
 const PIN_KEY = "hisab-admin-pin";
 const DEFAULT_PIN = "1408";
+const RULES_KEY = "hisab-rules-v1";
+const DEFAULT_RULES = { postGoldRounds: 3, levelCoinCap: 400 };
 let adminUnlocked = false;
 
 function getPin() { try { return localStorage.getItem(PIN_KEY) || DEFAULT_PIN; } catch (e) { return DEFAULT_PIN; } }
 function setPin(v) { try { localStorage.setItem(PIN_KEY, v); } catch (e) {} }
+function loadRules() {
+  try {
+    const r = JSON.parse(localStorage.getItem(RULES_KEY));
+    if (r && typeof r === "object") {
+      return {
+        postGoldRounds: Math.max(0, Number(r.postGoldRounds ?? DEFAULT_RULES.postGoldRounds)),
+        levelCoinCap: Math.max(0, Number(r.levelCoinCap ?? DEFAULT_RULES.levelCoinCap))
+      };
+    }
+  } catch (e) {}
+  return Object.assign({}, DEFAULT_RULES);
+}
+function saveRules(r) { try { localStorage.setItem(RULES_KEY, JSON.stringify(r)); } catch (e) {} }
+function masteredMsg(p) {
+  return "لقد أتقنت هذا المستوى يا " + p.name + "! انتقل إلى المستوى الأعلى لتكسب المزيد من الأوقية الذهبية";
+}
+function levelCoinsOf(p, skillId, L) {
+  const st = p && p.skills && p.skills[skillId];
+  const at = st && st.by && st.by[L];
+  if (at && typeof at.coins === "number") return at.coins;
+  return (p && p.sessions || []).filter(x => x.s === skillId && Number(x.lv || 2) === Number(L)).reduce((a, x) => a + (x.coins || 0), 0);
+}
+function isLevelCapped(p, skillId, L) {
+  if (!p || Number(L) >= 5) return false;
+  const rules = loadRules();
+  const st = p.skills && p.skills[skillId];
+  const at = st && st.by && st.by[L];
+  const coins = levelCoinsOf(p, skillId, L);
+  if (rules.levelCoinCap > 0 && coins >= rules.levelCoinCap) return true;
+  if (at && at.medal === 3 && (at.postGold || 0) >= rules.postGoldRounds) return true;
+  return false;
+}
 
 function loadBank() {
   const off = (typeof window !== "undefined" && window.OFFICIAL_BANK) ? window.OFFICIAL_BANK : { version: 1, topics: [], items: [] };
@@ -97,7 +131,7 @@ window.__pickBankItem = function(topic, level) {
 };
 
 function syncCustomTopics() {
-  const builtInNames = new Set(["العمليات الأساسية", "خصوصيات 9 و11", "المكملات والتعويض", "الضرب والقسمة السريعة", "المربعات والضرب المتقدم", "الأعداد العشرية", "المقاييس والتحويلات", "مقاييس الزمن", "تحديات المسابقات", "الكسور", "مساحات الأشكال الهندسية", "المسافة والسرعة والزمن", "التناسبية"]);
+  const builtInNames = new Set(["العمليات الأساسية", "خصوصيات 9 و11", "المكملات والتعويض", "الضرب والقسمة السريعة", "المربعات والضرب المتقدم", "الأعداد العشرية", "المقاييس والتحويلات", "مقاييس الزمن", "تحديات المسابقات", "الكسور", "مساحات الأشكال الهندسية", "محيطات ومساحات الأشكال الهندسية", "المسافة والسرعة والزمن", "التناسبية"]);
   const removedNames = new Set(["السرعة والزمن والمسافة"]);
   if (Array.isArray(bank.topics)) {
     const cleaned = bank.topics.filter(t => t && t.title && !builtInNames.has(t.title) && !removedNames.has(t.title));
@@ -230,8 +264,8 @@ function shapeView(raw) {
   } else if (sh.kind === "rect") {
     body = `<rect x="42" y="22" width="156" height="82" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
       <path d="M42,34 H54 V22" fill="none" stroke="${dash}" stroke-width="1.8"/>
-      <text x="120" y="123" text-anchor="middle" fill="${txt}" font-size="14" font-weight="700">${L(sh.a, u)}</text>
-      <text x="206" y="68" text-anchor="start" fill="${txt}" font-size="14" font-weight="700">${L(sh.b, u)}</text>`;
+      <text x="120" y="123" text-anchor="middle" fill="${txt}" font-size="14" font-weight="700">${L(sh.a, sh.u1 || u)}</text>
+      <text x="206" y="68" text-anchor="start" fill="${txt}" font-size="14" font-weight="700">${L(sh.b, sh.u2 || u)}</text>`;
   } else if (sh.kind === "tri") {
     body = `<polygon points="40,108 200,108 135,20" fill="${fill}" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
       <line x1="135" y1="20" x2="135" y2="108" stroke="${dash}" stroke-width="2" stroke-dasharray="5,4"/>
@@ -465,7 +499,13 @@ function pageSkill(s) {
   };
   const paintInfo = () => {
     const st = p.skills[s.id], at = st && st.by && st.by[cfg.level];
-    info.replaceChildren(h("p", { class: "muted" }, "للميدالية الذهبية في هذا المستوى: دقة " + tr("90%") + " ومتوسط " + num(targetOf(s, cfg.level)) + " ثانية للسؤال أو أقل، في " + tr("10") + " أسئلة على الأقل."),
+    const capped = isLevelCapped(p, s.id, cfg.level);
+    const rules = loadRules();
+    const leftPost = (at && at.medal === 3 && !capped && cfg.level < 5) ? Math.max(0, rules.postGoldRounds - (at.postGold || 0)) : 0;
+    info.replaceChildren(
+      capped ? h("p", { class: "award" }, masteredMsg(p)) : null,
+      leftPost ? h("p", { class: "muted small" }, "نلت الذهبية هنا! يتبقى لك " + num(leftPost) + " جولات بمكافأة في هذا المستوى قبل الانتقال للمستوى الأعلى.") : null,
+      h("p", { class: "muted" }, "للميدالية الذهبية في هذا المستوى: دقة " + tr("90%") + " ومتوسط " + num(targetOf(s, cfg.level)) + " ثانية للسؤال أو أقل، في " + tr("10") + " أسئلة على الأقل."),
       at ? h("div", { class: "stats panel" }, stat(num(Math.round(at.bestAcc * 100)) + (eastern() ? "٪" : "%"), "أفضل دقة"), stat(num(at.bestAvg), "متوسط أفضل جولة"), stat(medalDot(at.medal), "ميداليتك")) : "");
   };
   const flashSelect = (key, label, text) => h("label", { class: "pick" }, h("span", {}, label),
@@ -500,7 +540,8 @@ const clearTimers = () => { timers.forEach(clearTimeout); timers.clear(); if (ga
 function start(skill, cfg, free) {
   clearTimers();
   const timed = cfg.len[0] === "t", duration = timed ? Number(cfg.len.slice(1)) : 0;
-  game = { skill, cfg, level: cfg.level, timed, duration, limit: cfg.len[0] === "q" ? Number(cfg.len.slice(1)) : 0, free: free || null, score: 0, streak: 0, missed: [],
+  const reviewOnly = isLevelCapped(me(), skill.id, cfg.level);
+  game = { skill, cfg, level: cfg.level, timed, duration, limit: cfg.len[0] === "q" ? Number(cfg.len.slice(1)) : 0, free: free || null, reviewOnly, score: 0, streak: 0, missed: [],
     pid: db.current, n: 0, right: 0, fixed: 0, clean: 0, secs: 0, coins: 0, hints: 0, left: duration * 1000, tick: 0, q: null, last: "", result: null };
   go("#play");
 }
@@ -637,8 +678,10 @@ function judge(given) {
   if (ok) {
     g.right++; if (fixed) g.fixed++; if (!g.hint && !fixed) g.clean++;
     p.totals.streak = fixed ? 0 : p.totals.streak + 1; p.totals.bestStreak = Math.max(p.totals.bestStreak, p.totals.streak);
-    coins = g.hint || fixed ? 1 : L * 2 + s.level - 1 + (quick ? L : 0);
-    p.xp += g.hint || fixed ? 1 : L * 2;
+    if (!g.reviewOnly) {
+      coins = g.hint || fixed ? 1 : L * 2 + s.level - 1 + (quick ? L : 0);
+      p.xp += g.hint || fixed ? 1 : L * 2;
+    }
   } else p.totals.streak = 0;
   if (g.free) {
     if (ok) { g.streak++; g.score += L + (g.streak % 5 === 0 ? 5 : 0); }
@@ -650,7 +693,7 @@ function judge(given) {
   save();
   g.ui.card.className = "card " + (ok ? "right" : "wrong");
   const run = p.totals.streak, cheer = ok ? say(fixed ? "fixed" : run && run % 5 === 0 ? "streak" : quick && !g.hint ? "fast" : "ok", p, run) : say("wrong", p);
-  showToast(ok ? cheer + " +" + num(coins) + " " + COIN : "");
+  showToast(ok ? (g.reviewOnly ? cheer + " · وضع المراجعة" : cheer + " +" + num(coins) + " " + COIN) : "");
   paintClock();
   g.ui.extra.replaceChildren();
   const move = () => { if (game === g && g.q === q) nextQuestion(); };
@@ -744,22 +787,34 @@ function finish() {
   // الدقة المعتمدة للميداليات: الصحيح من المحاولة الأولى
   const acc = (g.right - g.fixed) / g.n, avg = Math.round(g.secs / g.n * 10) / 10;
   const st = statOf(p, s.id), L = g.level, target = targetOf(s, L);
-  const best = st.by[L] || (st.by[L] = { medal: 0, bestAvg: 0, bestAcc: 0 });
+  const best = st.by[L] || (st.by[L] = { medal: 0, bestAvg: 0, bestAcc: 0, coins: 0, right: 0, total: 0, postGold: 0 });
+  const wasGold = best.medal === 3;
   const notes = [];
   let medal = 0, bonus = 0, better = false;
   if (g.n >= ROUND) {
     p.totals.rounds++;
     if (acc >= .9 && avg <= target) medal = 3; else if (acc >= .8 && avg <= target * 1.5) medal = 2; else if (acc >= .7) medal = 1;
     if (g.hints) medal = Math.min(medal, 1);
-    if (acc === 1 && !g.hints) { p.totals.perfect++; bonus += 10 * L; notes.push("جولة كاملة دون خطأ"); }
-    if (best.bestAvg && ((avg < best.bestAvg && acc >= best.bestAcc) || acc > best.bestAcc)) { better = true; p.totals.improved++; bonus += 5 * L; notes.push("أنت في تحسن يا " + p.name + ": هذه أفضل من أفضل جولة سابقة لك في هذا المستوى"); }
+    if (acc === 1 && !g.hints) { p.totals.perfect++; if (!g.reviewOnly) bonus += 10 * L; notes.push("جولة كاملة دون خطأ"); }
+    if (best.bestAvg && ((avg < best.bestAvg && acc >= best.bestAcc) || acc > best.bestAcc)) { better = true; p.totals.improved++; if (!g.reviewOnly) bonus += 5 * L; notes.push("أنت في تحسن يا " + p.name + ": هذه أفضل من أفضل جولة سابقة لك في هذا المستوى"); }
     if (acc > best.bestAcc || (acc === best.bestAcc && (!best.bestAvg || avg < best.bestAvg))) { best.bestAcc = acc; best.bestAvg = avg; }
-    if (medal > best.medal) { best.medal = medal; bonus += medal * 5 * L; notes.push("ميدالية " + MEDALS[medal] + " جديدة في مستوى " + LEVELS[L]); }
+    if (medal > best.medal) { best.medal = medal; if (!g.reviewOnly) bonus += medal * 5 * L; notes.push("ميدالية " + MEDALS[medal] + " جديدة في مستوى " + LEVELS[L]); }
     st.medal = Math.max(st.medal, medal);
+    if (wasGold && !g.reviewOnly && L < 5) best.postGold = (best.postGold || 0) + 1;
   } else notes.push("أكمل 10 أسئلة لتنافس على ميدالية");
   if (g.fixed) notes.push("أجوبة صححتها: " + g.fixed + ". الميدالية تُحسب بالمحاولة الأولى");
   st.right += g.right; st.total += g.n;
-  p.coins += bonus; g.coins += bonus;
+  best.right = (best.right || 0) + g.right; best.total = (best.total || 0) + g.n;
+  if (g.reviewOnly) { bonus = 0; g.coins = 0; notes.unshift(masteredMsg(p)); }
+  else {
+    p.coins += bonus; g.coins += bonus;
+    best.coins = (best.coins || 0) + g.coins;
+    if (isLevelCapped(p, s.id, L) && L < 5) {
+      notes.unshift(masteredMsg(p));
+      p.cfg = p.cfg || {};
+      p.cfg[s.id] = Object.assign({}, g.cfg, { level: L + 1 });
+    }
+  }
   const fresh = closeSession(p, { t: Date.now(), s: s.id, lv: L, n: g.n, right: g.right, avg, medal, coins: g.coins, timed: g.timed });
   g.result = { acc, avg, medal, notes, fresh, head: headline(p, acc), party: party(p, g), next: advice(s, g, acc, avg, target) };
   go("#result");
@@ -813,6 +868,17 @@ function finishFree() {
     const k = freeKey(cfg), best = p.free[k] || 0;
     if (g.score > best) { p.free[k] = g.score; note = "رقم قياسي جديد!"; } else if (best) note = "أفضل نتيجة لك: " + num(best);
   }
+  const fst = statOf(p, s.id), fbest = fst.by[g.level] || (fst.by[g.level] = { medal: 0, bestAvg: 0, bestAcc: 0, coins: 0, right: 0, total: 0, postGold: 0 });
+  fst.right += g.right; fst.total += g.n;
+  fbest.right = (fbest.right || 0) + g.right; fbest.total = (fbest.total || 0) + g.n;
+  if (g.reviewOnly) { g.coins = 0; note = masteredMsg(p); }
+  else {
+    fbest.coins = (fbest.coins || 0) + g.coins;
+    if (isLevelCapped(p, s.id, g.level) && g.level < 5) {
+      note = masteredMsg(p);
+      if (p.freeCfg) p.freeCfg.level = g.level + 1;
+    }
+  }
   if (g.n >= ROUND) { p.totals.rounds++; if (acc === 1) p.totals.perfect++; }
   const fresh = closeSession(p, { t: Date.now(), s: s.id, lv: g.level, n: g.n, right: g.right, avg, medal: 0, coins: g.coins, timed: g.timed });
   g.result = { acc, avg, note, fresh, head: headline(p, acc), party: party(p, g) };
@@ -841,6 +907,85 @@ function pageFreeResult() {
 /* ---------- السجل ---------- */
 const byId = id => SKILLS.find(s => s.id === id) || FREE.find(s => s.id === id);
 const when = t => new Date(t).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) + " " + new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+/* ---------- كشف الدرجات التفصيلي حسب الصفحة والمستوى (v16) ---------- */
+function gradeReportView(p) {
+  const pct = eastern() ? "٪" : "%";
+  const pageMap = new Map();
+  pageMap.set("free", { title: "التحدي الحر", coins: [0, 0, 0, 0, 0], right: 0, total: 0, skills: [] });
+  CATS.forEach(c => pageMap.set(c.id, { title: c.title, coins: [0, 0, 0, 0, 0], right: 0, total: 0, skills: [] }));
+
+  const skillRows = [];
+  const allSkills = [...FREE, ...SKILLS];
+  allSkills.forEach(s => {
+    const catId = s.id.startsWith("free-") ? "free" : s.cat;
+    const row = pageMap.get(catId);
+    if (!row) return;
+    const st = p.skills && p.skills[s.id];
+    const sCoins = [0, 0, 0, 0, 0];
+    let sRight = 0, sTotal = 0;
+    for (let l = 1; l <= 5; l++) {
+      const c = levelCoinsOf(p, s.id, l);
+      sCoins[l - 1] = c;
+      row.coins[l - 1] += c;
+      const at = st && st.by && st.by[l];
+      if (at && at.total) { sRight += at.right || 0; sTotal += at.total || 0; }
+    }
+    if (!sTotal && st && st.total) { sRight = st.right || 0; sTotal = st.total || 0; }
+    row.right += sRight; row.total += sTotal;
+    const sumS = sCoins.reduce((a, b) => a + b, 0);
+    if (sumS > 0 || sTotal > 0) {
+      skillRows.push({ title: s.id.startsWith("free-") ? "التحدي الحر · " + LEVELS[Number(s.id.slice(5))] : s.title, coins: sCoins, sum: sumS, right: sRight, total: sTotal });
+    }
+  });
+
+  const lvlTotals = [0, 0, 0, 0, 0];
+  let grandCoins = 0, grandRight = 0, grandTotal = 0;
+  const trs = [];
+  pageMap.forEach(r => {
+    const sum = r.coins.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < 5; i++) lvlTotals[i] += r.coins[i];
+    grandCoins += sum; grandRight += r.right; grandTotal += r.total;
+    const accTxt = r.total ? num(Math.round(r.right / r.total * 100)) + pct : "—";
+    trs.push(h("tr", {},
+      h("td", {}, h("b", {}, tr(r.title)), sum === 0 && r.total === 0 ? h("small", { class: "muted" }, " (لم يتدرب بعد)") : null),
+      ...r.coins.map(c => h("td", { style: c ? "font-weight:700" : "color:var(--muted)" }, num(c))),
+      h("td", { style: sum ? "font-weight:700;color:var(--good)" : "color:var(--muted)" }, num(sum)),
+      h("td", {}, accTxt)
+    ));
+  });
+  trs.push(h("tr", { style: "border-top:2px solid var(--accent);background:var(--bg);font-weight:700" },
+    h("td", {}, "المجموع"),
+    ...lvlTotals.map(c => h("td", {}, num(c))),
+    h("td", { style: "color:var(--good)" }, num(grandCoins)),
+    h("td", {}, grandTotal ? num(Math.round(grandRight / grandTotal * 100)) + pct : "—")
+  ));
+
+  return h("section", { class: "panel" },
+    h("h2", {}, "كشف الدرجات التفصيلي (الأوقية الذهبية حسب الصفحة والمستوى)"),
+    h("p", { class: "muted small" }, "يبيّن هذا الكشف مصدر نقاط التلميذ بدقة عبر الصفحات والمستويات الخمسة لتوجيهه نحو الصفحات والمستويات الأعلى."),
+    h("div", { class: "scroll" },
+      h("table", {},
+        h("thead", {}, h("tr", {}, ["الصفحة", "م1", "م2", "م3", "م4", "م5", "المجموع", "الدقة"].map(t => h("th", {}, t)))),
+        h("tbody", {}, trs)
+      )
+    ),
+    skillRows.length ? h("details", {},
+      h("summary", {}, "تفصيل حسب الفنيات (" + num(skillRows.length) + ")"),
+      h("div", { class: "scroll" },
+        h("table", {},
+          h("thead", {}, h("tr", {}, ["الفنية", "م1", "م2", "م3", "م4", "م5", "المجموع"].map(t => h("th", {}, t)))),
+          h("tbody", {}, skillRows.map(sr => h("tr", {},
+            h("td", {}, tr(sr.title)),
+            ...sr.coins.map(c => h("td", { style: c ? "font-weight:700" : "color:var(--muted)" }, num(c))),
+            h("td", { style: "font-weight:700;color:var(--good)" }, num(sr.sum))
+          )))
+        )
+      )
+    ) : null
+  );
+}
+
 function pageMe() {
   const p = me(), t = p.totals, pct = eastern() ? "٪" : "%";
   const medals = Object.entries(p.skills).filter(([id, s]) => s.medal && byId(id));
@@ -887,6 +1032,7 @@ function pageMe() {
           h("button", { type: "submit", class: "primary" }, "حفظ كلمة المرور"), pMsg)
       );
     })(),
+    gradeReportView(p),
     h("h2", {}, "ميدالياتي"), medals.length ? h("div", { class: "list" }, medals.map(([id, s]) => h("a", { class: "row-link", href: "#s-" + id }, h("b", {}, tr(byId(id).title)), medalDot(...topMedal(s))))) : h("p", { class: "muted" }, "أكمل جولة من 10 أسئلة بدقة " + tr("70%") + " لتنال أول ميدالية."),
     h("h2", {}, "أوسمتي"), h("div", { class: "grid badges" }, BADGES.map(b => h("div", { class: "badge-card" + (p.badges[b[0]] ? " on" : "") }, h("b", {}, tr(b[1])), h("small", {}, tr(b[2])), h("small", {}, p.badges[b[0]] ? "محصَّل" : "لم يُحصَّل بعد")))),
     h("h2", {}, "جولاتي الأخيرة"), p.sessions.length ? h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["التاريخ", "الفنية", "النتيجة", "ثانية", "المكافأة"].map(x => h("th", {}, x)))),
@@ -1040,7 +1186,7 @@ function pageAdmin() {
   }
 
   const tabs = h("div", { class: "admin-tabs" },
-    [["import", "استيراد إكسل"], ["stats", "الإحصائيات"], ["browse", "البنك (" + bank.items.length + ")"], ["topics", "صفحات جديدة"], ["export", "النشر والإعدادات"]].map(([id, label]) =>
+    [["import", "استيراد إكسل"], ["stats", "الإحصائيات"], ["reports", "كشوف التلاميذ"], ["browse", "البنك (" + bank.items.length + ")"], ["topics", "صفحات جديدة"], ["export", "النشر والإعدادات"]].map(([id, label]) =>
       h("button", { type: "button", class: adminTab === id ? "primary" : "", onclick: () => { adminTab = id; render(); } }, label)
     )
   );
@@ -1094,12 +1240,13 @@ function pageAdmin() {
   } else if (adminTab === "stats") {
     const genSkills = SKILLS.filter(s => !s.id.startsWith("bank-"));
     const catTitles = new Set(CATS.map(c => c.title));
+    catTitles.add("مساحات الأشكال الهندسية");
     const extraTopics = [...new Set(bank.items.map(i => i.topic).filter(t => t && !catTitles.has(t)))];
     const allRows = [
       ...CATS.map(c => ({
         title: c.title,
         genCount: genSkills.filter(s => s.cat === c.id).length,
-        items: bank.items.filter(i => i.topic === c.title)
+        items: bank.items.filter(i => i.topic === c.title || (c.id === "geom" && i.topic === "مساحات الأشكال الهندسية"))
       })),
       ...extraTopics.map(t => ({
         title: t,
@@ -1152,6 +1299,31 @@ function pageAdmin() {
         )
       )
     );
+  } else if (adminTab === "reports") {
+    const entries = Object.entries(db.profiles);
+    if (!entries.length) {
+      body.push(h("section", { class: "panel" }, h("h2", {}, "كشوف درجات التلاميذ"), h("p", { class: "muted" }, "لا توجد حسابات تلاميذ على هذا الجهاز بعد.")));
+    } else {
+      const box = h("div", { class: "stack" });
+      const sel = h("select", { onchange: () => paintRep() }, entries.map(([id, sp]) =>
+        h("option", { value: id, selected: id === db.current }, sp.name + " (" + num(sp.coins) + " " + COIN + ")")
+      ));
+      const paintRep = () => {
+        const sp = db.profiles[sel.value];
+        if (!sp) return;
+        const t = sp.totals, pct = eastern() ? "٪" : "%";
+        box.replaceChildren(
+          h("div", { class: "stats panel" },
+            stat(num(sp.coins), COIN),
+            stat(num(t.right) + " / " + num(t.total), "إجابات صحيحة"),
+            stat(t.total ? num(Math.round(t.right / t.total * 100)) + pct : "—", "الدقة")
+          ),
+          gradeReportView(sp)
+        );
+      };
+      paintRep();
+      body.push(h("section", { class: "panel" }, h("h2", {}, "اختر التلميذ لعرض كشف درجاته"), sel), box);
+    }
   } else if (adminTab === "browse") {
     const topics = [...new Set(bank.items.map(i => i.topic))];
     const selTopic = h("select", { onchange: () => paintList() }, h("option", { value: "" }, "كل المحاور"), topics.map(t => h("option", { value: t }, t)));
@@ -1252,6 +1424,25 @@ function pageAdmin() {
           }
         } }, "استعادة البنك الرسمي")
       )
+    ));
+    const curRules = loadRules();
+    const pgInp = h("input", { type: "number", min: "0", max: "50", value: String(curRules.postGoldRounds) });
+    const capInp = h("input", { type: "number", min: "0", max: "10000", step: "50", value: String(curRules.levelCoinCap) });
+    const rMsg = h("p", { class: "ok-msg" });
+    body.push(h("section", { class: "panel" },
+      h("h2", {}, "إعدادات المستوى المتقَن وسقف الأوقية"),
+      h("p", { class: "muted small" }, "بعد نيل الميدالية الذهبية في مستوى معيّن (أقل من العالمي) أو بلوغ سقف الأوقية فيه، يُسمح بالمراجعة دون كسب أوقية جديدة لتشجيع الانتقال للمستوى الأعلى."),
+      h("label", {}, "عدد الجولات بمكافأة بعد نيل الذهبية (الافتراضي 3):"), pgInp,
+      h("label", {}, "سقف الأوقية الذهبية في المستوى الواحد (الافتراضي 400، و0 لإلغاء السقف):"), capInp,
+      h("button", { type: "button", class: "primary", onclick: () => {
+        const nextR = {
+          postGoldRounds: Math.max(0, parseInt(westDigits(pgInp.value), 10) || 0),
+          levelCoinCap: Math.max(0, parseInt(westDigits(capInp.value), 10) || 0)
+        };
+        saveRules(nextR);
+        rMsg.textContent = "تم حفظ إعدادات الانتقال وسقف الأوقية بنجاح.";
+      } }, "حفظ الإعدادات"),
+      rMsg
     ));
     body.push(h("section", { class: "panel" },
       h("h2", {}, "تغيير الرمز السري"),
