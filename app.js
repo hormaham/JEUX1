@@ -470,6 +470,7 @@ function pageHome() {
       next ? bar(p.xp - RANKS[r][0], next[0] - RANKS[r][0]) : null,
       h("div", { class: "stats" }, stat(num(p.coins), COIN), stat(num(Object.values(p.skills).filter(s => s.medal).length), "ميدالية"), stat(num(Object.keys(p.badges).length), "وسام"))),
     h("a", { class: "tile free", href: "#classic" }, h("b", {}, "التحدي الحر"), h("small", {}, "للمبتدئين وكل الأعمار: اختر العمليات والمستوى (سهل، متوسط، صعب) والمدة")),
+    h("a", { class: "tile free", href: "#logic" }, h("b", {}, "🧩 الألعاب المنطقية"), h("small", {}, "11 لعبة: الكتل المنزلقة، تشومب، النقاط والمربعات، 2048، هانوي، الأضواء، الفيضان، وألغاز ببراس")),
     h("h2", {}, "صفحات الفنيات"),
     h("div", { class: "grid" }, CATS.map(c => {
       const list = SKILLS.filter(s => s.cat === c.id), done = list.filter(s => p.skills[s.id] && p.skills[s.id].medal).length;
@@ -905,7 +906,7 @@ function pageFreeResult() {
 }
 
 /* ---------- السجل ---------- */
-const byId = id => SKILLS.find(s => s.id === id) || FREE.find(s => s.id === id);
+const byId = id => SKILLS.find(s => s.id === id) || FREE.find(s => s.id === id) || (window.LOGIC_GAMES || []).find(g => g.id === id);
 const when = t => new Date(t).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" }) + " " + new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 /* ---------- كشف الدرجات التفصيلي حسب الصفحة والمستوى (v16) ---------- */
@@ -913,10 +914,11 @@ function gradeReportView(p) {
   const pct = eastern() ? "٪" : "%";
   const pageMap = new Map();
   pageMap.set("free", { title: "التحدي الحر", coins: [0, 0, 0, 0, 0], right: 0, total: 0, skills: [] });
+  pageMap.set("logic", { title: "الألعاب المنطقية", coins: [0, 0, 0, 0, 0], right: 0, total: 0, skills: [] });
   CATS.forEach(c => pageMap.set(c.id, { title: c.title, coins: [0, 0, 0, 0, 0], right: 0, total: 0, skills: [] }));
 
   const skillRows = [];
-  const allSkills = [...FREE, ...SKILLS];
+  const allSkills = [...FREE, ...(window.LOGIC_GAMES || []).map(g => ({ id: g.id, cat: "logic", title: g.title })), ...SKILLS];
   allSkills.forEach(s => {
     const catId = s.id.startsWith("free-") ? "free" : s.cat;
     const row = pageMap.get(catId);
@@ -1070,6 +1072,7 @@ let leaver = null;
 function parentOf(hash) {
   if ((hash === "play" || hash === "result") && game) return game.free ? "#classic" : "#s-" + game.skill.id;
   if (hash.startsWith("s-")) { const s = byId(hash.slice(2)); return s ? "#cat-" + s.cat : "#home"; }
+  if (hash.startsWith("lg-")) return "#logic";
   return hash === "home" || hash === "" ? "#students" : "#home";
 }
 document.getElementById("back").addEventListener("click", () => go(parentOf(location.hash.slice(1))));
@@ -1497,6 +1500,8 @@ function render() {
   else if (hash === "me") page = pageMe();
   else if (hash === "shop") page = pageShop();
   else if (hash === "classic") page = pageClassic();
+  else if (hash === "logic") page = window.renderLogicHub ? window.renderLogicHub() : pageHome();
+  else if (hash.startsWith("lg-")) page = window.renderLogicGame ? window.renderLogicGame(hash.slice(3)) : pageHome();
   else if (hash === "play" && game && !game.result) page = pagePlay();
   else if (hash === "result" && game && game.result) page = game.free ? pageFreeResult() : pageResult();
   else if (hash.startsWith("cat-") && CATS.some(c => "cat-" + c.id === hash)) page = pageCat(CATS.find(c => "cat-" + c.id === hash));
@@ -1539,6 +1544,7 @@ if (document.querySelector('link[rel="manifest"]') && "serviceWorker" in navigat
 window.__game = () => game;
 window.__claps = () => claps;
 window.__applause = applauseSamples;
+window.__appApi = { h, me, save, tr, num, bar, topMedal, levelGroup, statOf, isLevelCapped, masteredMsg, applause, westDigits };
 if (document.fonts) document.fonts.ready.then(() => { if (game && !game.result && game.fitMin) fit(game.fitMin); });
 render();
 })();
